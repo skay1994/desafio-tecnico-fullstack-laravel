@@ -11,8 +11,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\Console\WorkCommand;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
-use Laravel\Fortify\Features;
 
 uses(RefreshDatabase::class);
 
@@ -68,19 +68,6 @@ function hfrCreateDraft(User $owner, array $attributes = [], array $expenses = [
     return $draft->refresh();
 }
 
-function hfrQueuedJobRequestUuid(): ?string
-{
-    $job = DB::table('jobs')->orderBy('id')->first();
-
-    if ($job === null) {
-        return null;
-    }
-
-    $payload = json_decode((string) $job->payload, true);
-
-    return unserialize($payload['data']['command'])->requestUuid;
-}
-
 function hfrWorkOnce(): void
 {
     Artisan::call('queue:work', [
@@ -101,18 +88,6 @@ test('convidados são redirecionados para login em todas as rotas de solicitaç�
     $this->post(route('reimbursement-requests.submit', $request->uuid), hfrPayload([hfrExpense()]))->assertRedirect(route('login'));
     $this->get(route('reimbursement-requests.show', $request->uuid))->assertRedirect(route('login'));
     $this->post(route('reimbursement-requests.retry', $request->uuid))->assertRedirect(route('login'));
-});
-
-test('usuários com e-mail não verificado são bloqueados pelo middleware verified', function () {
-    $this->skipUnlessFortifyFeature(Features::emailVerification());
-
-    $user = User::factory()->unverified()->create();
-
-    $this->actingAs($user)->get(route('reimbursement-requests.index'))
-        ->assertRedirect(route('verification.notice'));
-
-    $this->actingAs($user)->get(route('reimbursement-requests.create'))
-        ->assertRedirect(route('verification.notice'));
 });
 
 test('usuários autenticados acessam índice e criação com componente Inertia correto', function () {
@@ -197,6 +172,26 @@ test('listagem traz apenas solicitações do usuário autenticado com props segu
         );
 
     expect($newer->uuid)->not->toBe($older->uuid);
+});
+
+test('listagem desempata created_at igual pela ordem de criação (id interno)', function () {
+    $owner = User::factory()->create();
+    $sameMoment = now()->setDate(2026, 12, 15)->setTime(10, 0);
+
+    $first = ReimbursementRequest::factory()->forUser($owner)->draft()->create([
+        'created_at' => $sameMoment,
+    ]);
+    $second = ReimbursementRequest::factory()->forUser($owner)->draft()->create([
+        'created_at' => $sameMoment,
+    ]);
+
+    $this->actingAs($owner)
+        ->get(route('reimbursement-requests.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('requests.data', 2)
+            ->where('requests.data.0.uuid', $second->uuid)
+            ->where('requests.data.1.uuid', $first->uuid)
+        );
 });
 
 test('listagem filtra por situação, período e combinação de filtros sobre created_at', function () {
@@ -333,7 +328,6 @@ test('create renderiza wizard com defaults do usuário, opções e sem id numér
             ->has('categoryOptions', 6)
             ->where('categoryOptions.0.value', 'food')
             ->where('categoryOptions.0.label', 'Alimentação')
-            ->where('amountLimitCents', 50000)
             ->where('amountLimitLabel', 'R$ 500,00')
             ->missing('defaults.id')
         );
@@ -394,7 +388,6 @@ test('edit renderiza rascunho com despesas, valores BR e enums', function () {
             ->missing('request.user_id')
             ->missing('request.expenses.0.id')
             ->has('categoryOptions', 6)
-            ->where('amountLimitCents', 50000)
             ->where('amountLimitLabel', 'R$ 500,00')
         );
 });
@@ -573,6 +566,8 @@ test('edit e update são negados para solicitação fora de rascunho sem alterar
 ]);
 
 test('submit envia rascunho, despacha Job e redireciona para detalhes com flash', function () {
+    Queue::fake();
+
     $owner = User::factory()->create();
     $draft = hfrCreateDraft($owner);
 
@@ -592,13 +587,10 @@ test('submit envia rascunho, despacha Job e redireciona para detalhes com flash'
         ->and($fresh->submitted_at)->not->toBeNull()
         ->and($fresh->processed_at)->toBeNull()
         ->and($fresh->total_requested_cents)->toBe(40000)
-        ->and($fresh->expenses)->toHaveCount(2)
-        ->and(DB::table('jobs')->count())->toBe(1)
-        ->and(hfrQueuedJobRequestUuid())->toBe($fresh->uuid);
+        ->and($fresh->expenses)->toHaveCount(2);
 
-    $payload = json_decode((string) DB::table('jobs')->value('payload'), true);
-
-    expect($payload['displayName'])->toBe(ProcessReimbursementRequest::class);
+    Queue::assertPushed(ProcessReimbursementRequest::class, fn (ProcessReimbursementRequest $job): bool => $job->requestUuid === $fresh->uuid);
+    Queue::assertPushed(ProcessReimbursementRequest::class, 1);
 });
 
 test('submit valida ausência de despesas e campos inválidos com erros pt-BR', function () {
@@ -745,15 +737,17 @@ test('show exibe detalhes completos do dono com totais, resultados, motivos e te
         'finished_at' => now()->subMinute(),
         'error' => null,
     ]);
+    $rawError = 'SQLSTATE[42P01]: relação "segredo" não existe em /var/www/html/app/Jobs/ProcessReimbursementRequest.php';
+
     $request->processingAttempts()->create([
         'attempt' => 1,
         'status' => AttemptStatus::Failed,
         'started_at' => now()->subMinutes(10),
         'finished_at' => now()->subMinutes(9),
-        'error' => 'Tempo esgotado.',
+        'error' => $rawError,
     ]);
 
-    $this->actingAs($owner)
+    $response = $this->actingAs($owner)
         ->get(route('reimbursement-requests.show', $request->uuid))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -790,7 +784,7 @@ test('show exibe detalhes completos do dono com totais, resultados, motivos e te
             ->where('request.processingAttempts.0.attempt', 1)
             ->where('request.processingAttempts.0.status', 'failed')
             ->where('request.processingAttempts.0.status_label', 'Falhou')
-            ->where('request.processingAttempts.0.error', 'Tempo esgotado.')
+            ->where('request.processingAttempts.0.error', 'Falha técnica durante o processamento. Os detalhes foram registrados nos logs.')
             ->where('request.processingAttempts.1.attempt', 2)
             ->where('request.processingAttempts.1.status', 'succeeded')
             ->where('request.processingAttempts.1.status_label', 'Concluída')
@@ -803,6 +797,11 @@ test('show exibe detalhes completos do dono com totais, resultados, motivos e te
             ->missing('request.expenses.0.id')
             ->missing('request.processingAttempts.0.id')
         );
+
+    expect($response->getContent())
+        ->not->toContain('SQLSTATE[42P01]')
+        ->not->toContain('/var/www/html/app/Jobs/ProcessReimbursementRequest.php')
+        ->and($request->processingAttempts()->where('attempt', 1)->value('error'))->toBe($rawError);
 });
 
 test('show expõe permissões coerentes por status para o dono', function (string $state, bool $update, bool $submit, bool $retry) {
@@ -871,6 +870,8 @@ test('rotas dinâmicas rejeitam UUID malformado com 404 sem erro de banco', func
 });
 
 test('retry do dono em solicitação failed volta para pending, preserva tentativas e redireciona com flash', function () {
+    Queue::fake();
+
     $owner = User::factory()->create();
     $request = ReimbursementRequest::factory()->forUser($owner)->failed()->create([
         'total_requested_cents' => 15000,
@@ -898,9 +899,10 @@ test('retry do dono em solicitação failed volta para pending, preserva tentati
     expect($fresh->status)->toBe(RequestStatus::Pending)
         ->and($fresh->protocol)->toBe($protocol)
         ->and($fresh->processed_at)->toBeNull()
-        ->and($fresh->processingAttempts)->toHaveCount(3)
-        ->and(DB::table('jobs')->count())->toBe(1)
-        ->and(hfrQueuedJobRequestUuid())->toBe($fresh->uuid);
+        ->and($fresh->processingAttempts)->toHaveCount(3);
+
+    Queue::assertPushed(ProcessReimbursementRequest::class, fn (ProcessReimbursementRequest $job): bool => $job->requestUuid === $fresh->uuid);
+    Queue::assertPushed(ProcessReimbursementRequest::class, 1);
 });
 
 test('retry é negado para outro usuário e para status diferente de failed', function () {

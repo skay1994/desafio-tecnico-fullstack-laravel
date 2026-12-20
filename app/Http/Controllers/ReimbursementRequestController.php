@@ -26,6 +26,8 @@ class ReimbursementRequestController extends Controller
 {
     private const PER_PAGE = 10;
 
+    private const PROCESSING_ERROR_MESSAGE = 'Falha técnica durante o processamento. Os detalhes foram registrados nos logs.';
+
     public function index(Request $request): Response
     {
         $user = $request->user();
@@ -56,7 +58,7 @@ class ReimbursementRequestController extends Controller
             ->when($filters['from'] !== null, fn ($query) => $query->whereDate('created_at', '>=', $filters['from']))
             ->when($filters['to'] !== null, fn ($query) => $query->whereDate('created_at', '<=', $filters['to']))
             ->orderByDesc('created_at')
-            ->orderByDesc('uuid')
+            ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString()
             ->through(fn (ReimbursementRequest $reimbursementRequest): array => $this->serializeSummary($reimbursementRequest));
@@ -274,7 +276,7 @@ class ReimbursementRequestController extends Controller
                     'status_label' => $attempt->status->label(),
                     'started_at' => $attempt->started_at?->toIso8601String(),
                     'finished_at' => $attempt->finished_at?->toIso8601String(),
-                    'error' => $attempt->error,
+                    'error' => $attempt->error !== null ? self::PROCESSING_ERROR_MESSAGE : null,
                 ])
                 ->values()
                 ->all(),
@@ -295,7 +297,6 @@ class ReimbursementRequestController extends Controller
                 ],
                 ExpenseCategory::cases(),
             ),
-            'amountLimitCents' => ExpenseAnalyzer::AMOUNT_LIMIT_CENTS,
             'amountLimitLabel' => 'R$ '.MoneyCast::format(ExpenseAnalyzer::AMOUNT_LIMIT_CENTS),
         ];
     }
