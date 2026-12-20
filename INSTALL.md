@@ -114,7 +114,7 @@ O núcleo backend já inclui o Job `ProcessReimbursementRequest`, as Actions `Sa
 
 Telas e rotas de solicitações (issue 12), autenticadas e verificadas:
 - `/reimbursement-requests` — listagem com filtros de situação/período, paginação, tabela/cards e polling automático enquanto houver solicitações `pending`/`processing` (pausa com a aba oculta);
-- `/reimbursement-requests/create` — wizard de 3 etapas (Identificação, Despesas, Revisão) com salvamento de rascunho e envio; o limite RF04 exibido no alerta vem do backend (`amountLimitCents`/`amountLimitLabel`, derivado de `ExpenseAnalyzer::AMOUNT_LIMIT_CENTS`/`MoneyCast`);
+- `/reimbursement-requests/create` — wizard de 3 etapas (Identificação, Despesas, Revisão) com salvamento de rascunho e envio; o limite RF04 exibido no alerta vem do backend (`amountLimitLabel`, derivado de `ExpenseAnalyzer::AMOUNT_LIMIT_CENTS`/`MoneyCast`);
 - `/reimbursement-requests/{uuid}/edit` — retomada/edição de rascunho e envio para processamento;
 - `/reimbursement-requests/{uuid}` — detalhes com totais/contagens, despesas aprovadas/reprovadas com motivos, histórico de tentativas e ação “Reprocessar” para solicitações `failed` do dono;
 - item “Solicitações” na sidebar e CTA no painel. O acesso a solicitações de outro usuário retorna 403 e UUID inexistente retorna 404.
@@ -204,7 +204,7 @@ Com o worker rodando (`php artisan horizon` ou `php artisan queue:work redis` no
    ```dotenv
    REIMBURSEMENT_SIMULATE_FAILURE=true
    ```
-   e recarregue a config (`php artisan config:clear`). Cada tentativa registra um `ProcessingAttempt` com `status=failed`, `finished_at` e `error` contendo “Falha técnica simulada…”, mantendo a solicitação em `processing` durante o retry automático. Esgotadas as tentativas (`job_tries`), o worker chama `failed()` do Job: a solicitação passa para `failed`, o erro vai para `Log::error` (com `request_uuid` e mensagem) e o job entra em `failed_jobs`.
+   e recarregue a config (`php artisan config:clear`). Cada tentativa registra um `ProcessingAttempt` com `status=failed`, `finished_at` e `error` contendo “Falha técnica simulada…”, mantendo a solicitação em `processing` durante o retry automático. Esgotadas as tentativas (`job_tries`), o worker chama `failed()` do Job: a solicitação passa para `failed`, o erro vai para `Log::error` (com `request_uuid` e mensagem) e o job entra em `failed_jobs`. Na tela de detalhes, o frontend recebe apenas uma mensagem genérica sanitizada; o texto técnico bruto permanece no banco/logs.
 2. Desligue a simulação (`REIMBURSEMENT_SIMULATE_FAILURE=false`), rode `php artisan config:clear` e reprocesse via `RetryRequest` (dono + status `failed` → `pending`, `processed_at` limpo, histórico de tentativas preservado) com o worker ativo: a nova tentativa conclui em `processed` com resultados/totais do RF04. Reprovações de despesa (RF04) por si só nunca levam a solicitação a `failed`.
 3. A suíte automatizada cobre o fluxo sem depender de worker externo: os testes usam `QUEUE_CONNECTION=database` (tabela `jobs`) e executam o worker real via `queue:work database --once`:
    ```bash
@@ -273,9 +273,9 @@ Nunca commite `.env`, `.lerd.local.yaml`, `vendor/`, `node_modules/`, `public/bu
   - `SubmitRequestTest.php`: transição `draft`→`pending`, protocolo único, UPDATE condicional, `afterCommit`, envio duplicado e autorização;
   - `ProcessingJobTest.php` e `RetryRequestTest.php`: Job com fila real (`QUEUE_CONNECTION=database` + `queue:work database --once`), exemplo de totais do README, motivos RF04, idempotência, `processing` órfão, falha simulada/retries/backoff/`failed()`/`Log::error`, `failed()` preservando `processed` e fluxo `failed → RetryRequest → worker → processed`.
 - Testes do fluxo HTTP/Inertia (issue 12):
-  - `HttpFlowTest.php`: convidado/verificação de e-mail, listagem isolada por usuário com filtros/período/combinações/query string/paginação/props sem `id`, create/edit e defaults/rascunho, store/update/submit com erros pt-BR e flashes, negações IDOR/não-rascunho sem alterar dados, aceite de despesas RF04 no submit, show completo/motivos/tentativas/404, retry dono+failed/negações/duplicidade e fluxo HTTP real com fila `database` + worker (`submit → processed → failed → retry → processed`);
+  - `HttpFlowTest.php`: convidado (rotas `auth`), listagem isolada por usuário com ordenação estável/filtros/período/combinações/query string/paginação/props sem `id`, create/edit e defaults/rascunho (`amountLimitLabel`), store/update/submit com erros pt-BR e flashes, negações IDOR/não-rascunho sem alterar dados, aceite de despesas RF04 no submit, show completo/motivos/tentativas/erro sanitizado/404, retry dono+failed/negações/duplicidade, dispatch com `Queue::fake()`/`Queue::assertPushed` e fluxo HTTP real com fila `database` + worker (`submit → processed → failed → retry → processed`);
   - Vitest: `resources/js/lib/__tests__/reimbursement.test.ts`, `resources/js/hooks/__tests__/use-conditional-polling.test.tsx` e `resources/js/components/__tests__/flash-message.test.tsx` (além da suíte existente).
-- Total validado no estado atual: **430 testes / 2158 asserções** Pest em PostgreSQL e **119 testes Vitest** verdes.
+- Total validado no estado atual: **430 testes / 2166 asserções** Pest em PostgreSQL e **120 testes Vitest** verdes.
 - `tests/TestCase.php` aplica `$this->withoutVite()` no `setUp()`, então `php artisan test` não depende de `public/build` existir.
 - Formatação PHP: `vendor/bin/pint --test` (preset `laravel`).
 - Para validar banco/seeders manualmente no PostgreSQL local:
