@@ -34,7 +34,7 @@ export default function AppearanceToggleTab({
                     aria-pressed={appearance === value}
                     onClick={() => updateAppearance(value)}
                     className={cn(
-                        'inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none md:h-9',
+                        'inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none md:h-9',
                         appearance === value
                             ? 'bg-card text-foreground shadow-xs'
                             : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',

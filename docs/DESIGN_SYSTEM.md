@@ -14,7 +14,7 @@ Arquivo: `resources/css/app.css`. Os valores de cor usam **oklch**; hex existem 
 | --- | --- |
 | Superfícies | `--background`, `--foreground`, `--card`, `--card-foreground`, `--popover`, `--popover-foreground` |
 | Ação/identidade | `--primary`, `--primary-hover`, `--primary-foreground`, `--primary-soft`, `--primary-soft-foreground` |
-| Neutros | `--secondary`, `--secondary-foreground`, `--muted`, `--muted-foreground`, `--accent`, `--accent-foreground`, `--border`, `--input`, `--ring`, `--ring-soft`, `--dot-draft` |
+| Neutros | `--secondary`, `--secondary-foreground`, `--muted`, `--muted-foreground`, `--accent`, `--accent-foreground`, `--border`, `--input`, `--ring`, `--dot-draft` |
 | Erro/reprovação | `--destructive`, `--destructive-hover`, `--destructive-foreground`, `--destructive-soft`, `--destructive-soft-foreground`, `--destructive-border` |
 | Sucesso | `--success`, `--success-foreground`, `--success-soft`, `--success-soft-foreground`, `--success-border` |
 | Atenção | `--warning`, `--warning-foreground`, `--warning-soft`, `--warning-soft-foreground`, `--warning-border` |
@@ -42,7 +42,7 @@ Regra: **não usar hex, `bg-white`, `text-black` ou escalas `neutral-*`/`red-*`/
 ### Tema e `color-scheme`
 
 - `resources/views/app.blade.php` aplica `class="dark"` por padrão (`$appearance ?? 'dark'`), define `<meta name="color-scheme">` e background inline para evitar flash.
-- `resources/js/hooks/use-appearance.tsx` usa `dark` como fallback/inicial, lê `localStorage` e cookie, sincroniza `document.documentElement.style.colorScheme` e escuta `change` do `prefers-color-scheme` e `storage` entre abas.
+- `resources/js/hooks/use-appearance.tsx` usa `dark` como fallback/inicial, prioriza o cookie `appearance` (mesma fonte do servidor no primeiro paint) e usa `localStorage` como fallback, ignora cookie malformado sem lançar erro, sincroniza `document.documentElement.style.colorScheme` e escuta `change` do `prefers-color-scheme` e `storage` entre abas. Os listeners são limpos a cada inicialização/reset (sem vazamento entre execuções de teste).
 - `resources/css/app.css` define `color-scheme` em `html`/`html.dark`; o painel de marca do auth usa a utility `auth-brand-panel` (gradiente radial via `color-mix(in oklab, var(--sidebar), ...)`, sem hex).
 
 ## 2. Tipografia e números
@@ -66,12 +66,12 @@ Todos são primitives visuais, sem API, Inertia de negócio ou regras de domíni
 | `EmptyState` (`empty-state.tsx`) | `icon`, `title`, `description?`, `action?`, `secondaryAction?`, `tone?`, `headingLevel?: 'h2' \| 'h3'` | Tile 48 px `primary-soft`/`muted`; centralizado; ações empilham no mobile. |
 | `StepIndicator` (`step-indicator.tsx`) | `steps: { label, description? }[]`, `current` (1-based), `variant?: 'horizontal' \| 'compact'` | `<nav aria-label="Etapas">` + `<ol>`; `aria-current="step"`; concluído com check, atual com anel; compacto com barras + “Etapa X de Y · Label”. |
 | `MoneyText` (`money-text.tsx`) | `valueCents: number`, `size?: 'sm' \| 'md' \| 'lg' \| 'xl' \| 'display'`, `tone?`, `as?` | BRL pt-BR, tabular, nowrap; `xl` 25 px, `display` 32–36 px. |
-| `PollingIndicator` (`polling-indicator.tsx`) | `active?`, `label?`, `updatedLabel?` | Dot pulsante 7 px + texto discreto; inativo retorna `null` ou mostra `updatedLabel`. |
-| `ErrorPage` (`error-page.tsx`) | `code: 403\|404\|419\|500\|503`, `title`, `description`, `icon?`, `tone?`, `primaryAction?`, `secondaryAction?`, `footnote?` | Layout cheio com marca, pill `Erro NNN`, tile tonalizado, código 60 px, ações responsivas. Ações aceitam `href`, `onClick` e `icon`. |
+| `PollingIndicator` (`polling-indicator.tsx`) | `active?`, `label?`, `updatedLabel?` | Dot pulsante 7 px + texto discreto; inativo retorna `null` ou mostra `updatedLabel`. `updatedLabel` é uma região `role="status"`/`aria-live="polite"` (`aria-atomic`). |
+| `ErrorPage` (`error-page.tsx`) | `code: 403\|404\|419\|500\|503`, `title`, `description`, `icon?`, `tone?`, `primaryAction?`, `secondaryAction?`, `footnote?` | Layout cheio com marca, pill `Erro NNN`, tile tonalizado, código 60 px, ações responsivas. Ação é união mutuamente exclusiva: `{ href, icon? }` ou `{ onClick, icon? }`. |
 
 ## 4. Primitives shadcn (`resources/js/components/ui/`)
 
-Ajustes visuais principais: `button` (40/36/44 px, raio 12, variantes `default/destructive/outline/secondary/soft/ghost/link`, foco ring 3 px, alturas 44 px em mobile), `input`/`select`/`textarea` (42 px desktop, 44 px mobile, foco 3 px, estados `aria-invalid`/`disabled`), `label` (13 px 600), `card` (`rounded-xl`, `shadow-card`), `badge` (pill + variantes `success/warning/info`), `alert` (`default/info/warning/success/destructive` com fundo soft e descrição herdando `text-current`), `skeleton` (`bg-muted`, pulse desativado em reduced motion, `aria-hidden`), `dialog`/`sheet`/`dropdown-menu`/`select` (`shadow-pop`, `rounded-xl`, overlay `bg-foreground/40 dark:bg-black/60`), `sidebar` (tokens, item 40 px, ativo com barra interna mint e `aria-current="page"`), `spinner` (LoaderCircle, respeita reduced motion), `checkbox`/`breadcrumb` (tokens/foco). `input-error` usa tokens destructive + ícone; `password-input` tem botão de olho com área 44 px no mobile, `aria-pressed` e foco visível.
+Ajustes visuais principais: `button` (40/36/44 px, raio 12, variantes `default/destructive/outline/secondary/soft/ghost/link`, foco ring 3 px, alturas 44 px em mobile), `input`/`select`/`textarea` (42 px desktop, 44 px mobile, foco 3 px, estados `aria-invalid`/`disabled`), `label` (13 px 600), `card` (`rounded-xl`, `shadow-card`), `badge` (pill + variantes `success/warning/info`), `alert` (`default/info/warning/success/destructive` com fundo soft e descrição herdando `text-current`), `skeleton` (`bg-muted`, pulse desativado em reduced motion, `aria-hidden`), `dialog`/`sheet`/`dropdown-menu`/`select` (`shadow-pop`, `rounded-xl`, overlay `bg-foreground/40 dark:bg-black/60`), `sidebar` (tokens, item 40 px, ativo com barra interna mint e `aria-current="page"`), `spinner` (LoaderCircle, respeita reduced motion), `checkbox`/`breadcrumb` (tokens/foco). `input-error` usa tokens destructive + ícone e omite `children` do tipo; `password-input` tem botão de olho focável por teclado, área 44 px no mobile, `aria-label` estável, `aria-pressed` e foco visível (`ring-ring/50`).
 
 ## 5. Receitas de layout
 
@@ -79,15 +79,15 @@ Ajustes visuais principais: `button` (40/36/44 px, raio 12, variantes `default/d
 - **Auth (`AuthLayout` → `auth-split-layout.tsx`)**: grid 46/54 em `lg+` com painel de marca petróleo (gradiente radial sutil, `BrandMark` mint, copy em inglês a traduzir na issue de pt_BR) e card de formulário `max-w-[400px]` à direita; no mobile vira faixa de marca compacta no topo + card em coluna única. `title`/`description` existentes continuam vindo das páginas.
 - **Dashboard**: `PageHeader` + `SectionCard` + `EmptyState` neutro; sem placeholders quadriculados e sem dados inventados.
 - **Settings**: `SettingsLayout` com heading, nav lateral (`aria-label="Settings"`, ativo em `bg-primary-soft`) e seções em `SectionCard`; formulários e textos preservados.
-- **Erros**: `ErrorPage` (sem rotas próprias) é usado por `resources/js/pages/error.tsx`; `bootstrap/app.php` (`withExceptions` → `respond`) renderiza a página Inertia `error` (pt-BR, dark padrão) com o status correto para 403/404/419/500/503 em requisições HTML/Inertia. Requisições JSON/API mantêm a resposta padrão do Laravel. 
+- **Erros**: `ErrorPage` (sem rotas próprias) é usado por `resources/js/pages/error.tsx`; `bootstrap/app.php` (`withExceptions` → `respond`) renderiza a página Inertia `error` (pt-BR, dark padrão) com o status correto para 403/404/419/500/503 em requisições HTML/Inertia. Requisições JSON/API e erros de validação (422) mantêm a resposta padrão do Laravel. Em ambiente local com `APP_DEBUG=true`, o 500 preserva a página de debug do Laravel.
 
 ## 6. Acessibilidade
 
-- Contraste AA nos pares documentados; foco visível `focus-visible:ring-[3px] focus-visible:ring-ring/35` em todos os interativos (e fallback de `outline` em `forced-colors: active`).
+- Contraste AA nos pares documentados; foco visível `focus-visible:ring-[3px] focus-visible:ring-ring/50` em todos os interativos (e fallback de `outline` em `forced-colors: active`).
 - Semântica: um `<h1>` por página; `header`/`main`/`nav`/`footer`; `nav` com `aria-label`; tabelas com `th`/`scope`; botões de ícone com `aria-label` ou `sr-only`; ícones decorativos com `aria-hidden="true"`.
 - Formulários: `<label htmlFor>` visível, `aria-invalid` + `aria-describedby` ligando `InputError`, foco no primeiro campo inválido no erro, botão de envio com `disabled`/`aria-busy` e spinner.
 - Status nunca depende só de cor: pill com dot + label textual; `processing` pulsa suavemente e para com `prefers-reduced-motion`.
-- Polling não anuncia cada fetch; use região `aria-live="polite"` apenas para mudanças de situação, e pause com `document.hidden`.
+- Polling não anuncia cada fetch; o `PollingIndicator` expõe `updatedLabel` em região `role="status"`/`aria-live="polite"` e o consumidor deve atualizá-lo somente quando houver mudança real de situação, pausando com `document.hidden`.
 - Diálogos/gavetas via Radix mantêm foco preso, Esc e título/descrição (inclusive `sr-only`).
 - Movimento: `motion-reduce:animate-none` em spinner/skeleton/status; animações decorativas não são obrigatórias. Overlays e skeletons são marcados de forma apropriada (`aria-hidden` em placeholders).
 - `welcome.tsx` do starter kit não foi reescrito (muitas cores inline na ilustração); permanece como limitação visual documentada.
@@ -118,11 +118,12 @@ Cobertura atual (sem rede/servidor e sem snapshots):
 - `resources/js/components/__tests__/brand.test.tsx` — `BrandMark`, `ReceiptCheckIcon`, `AppLogo` e `AppLogoIcon` (SVG decorativo com `aria-hidden`, wordmark “Reembolsos”, tamanhos e tons).
 - `resources/js/components/__tests__/money-text.test.tsx` — `MoneyText` formatando centavos inteiros em pt-BR BRL (incluindo negativos e borda R$ 500,00 × R$ 500,01), `tabular-nums`/`whitespace-nowrap` e variantes.
 - `resources/js/components/__tests__/status-badge.test.tsx` — os cinco status do RF05 (`draft`→Rascunho, `pending`→Aguardando processamento, `processing`→Processando, `processed`→Processada, `failed`→Falha), `ExpenseVerdictBadge` (`Aprovada`/`Reprovada`) e garantia de que o dot/ícone decorativo é `aria-hidden` e o texto carrega o estado.
-- `resources/js/components/__tests__/step-indicator.test.tsx` — `StepIndicator` horizontal (3 passos, `aria-current="step"`, concluído/atual/futuro, limites de `current`) e variante compacta mobile.
-- `resources/js/components/__tests__/layout-components.test.tsx` — `PageHeader`, `SectionCard`, `StatCard`, `EmptyState` (incluindo `headingLevel` configurável) e `PollingIndicator`.
+- `resources/js/components/__tests__/step-indicator.test.tsx` — `StepIndicator` horizontal (3 passos, `aria-current="step"`, concluído/atual/futuro, limites de `current`, lista vazia retorna nulo) e variante compacta mobile.
+- `resources/js/components/__tests__/layout-components.test.tsx` — `PageHeader`, `SectionCard`, `StatCard`, `EmptyState` (incluindo `headingLevel` configurável) e `PollingIndicator` (incluindo região `role="status"`/`aria-live="polite"`).
+- `resources/js/components/__tests__/password-input.test.tsx` — toggle de visibilidade com nome acessível estável, `aria-pressed` e troca do `type` do input.
 - `resources/js/components/__tests__/error-page.test.tsx` — `ErrorPage` para 403/404/419/500/503, marca, ações por `href`/callback e rodapé.
 - `resources/js/components/__tests__/primitives.test.tsx` — smoke de `Button`, `Input`/`Label` e `Alert` (variantes, `disabled`, `aria-invalid`).
 - `resources/js/components/__tests__/appearance-tabs.test.tsx` e `resources/js/components/__tests__/appearance-page.test.tsx` — `AppearanceTabs` e página `settings/appearance` com opções Light/Dark/System, `aria-pressed` e troca de tema (layouts/`Head` do Inertia mockados, sem servidor).
-- `resources/js/hooks/__tests__/use-appearance.test.tsx` — regressão do tema padrão: sem preferência salva inicia em `dark` mesmo com `prefers-color-scheme: light`; preferência salva em `light` (localStorage ou cookie) é respeitada; `updateAppearance` alterna dark/light/system atualizando classe `dark`, `colorScheme`, localStorage, cookie e re-render.
+- `resources/js/hooks/__tests__/use-appearance.test.tsx` — regressão do tema padrão: sem preferência salva inicia em `dark` mesmo com `prefers-color-scheme: light`; preferência salva em `light` (localStorage ou cookie) é respeitada; cookie tem precedência sobre localStorage divergente; cookie malformado cai no fallback sem lançar erro; mudança de `prefers-color-scheme` no modo `system` atualiza o tema; `updateAppearance` alterna dark/light/system atualizando classe `dark`, `colorScheme`, localStorage, cookie e re-render.
 
-O teste de ponta a ponta em navegador real (Pest Browser, 4–5 fluxos só Chromium) não faz parte desta camada visual e será adicionado nas issues de telas de reembolso, junto dos fluxos de wizard, listagem e detalhes. O workflow `.github/workflows/tests.yml` executa `npm run test:unit` após `npm ci` e `npm run build`.
+O teste de ponta a ponta em navegador real (Pest Browser, 4–5 fluxos só Chromium) não faz parte desta camada visual e será adicionado nas issues de telas de reembolso, junto dos fluxos de wizard, listagem e detalhes. O workflow `.github/workflows/tests.yml` fixa Node `22.22.2` (compatível com os `engines` de `jsdom`/`vitest` do lockfile) e executa `npm run test:unit` após `npm ci` e `npm run build`, além de `npm run types:check`, `npm run build`, Pint e `php artisan test`.

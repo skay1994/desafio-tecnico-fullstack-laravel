@@ -194,6 +194,11 @@ describe('PollingIndicator', () => {
         expect(
             indicator?.querySelector('[aria-hidden="true"]'),
         ).toBeInTheDocument();
+
+        const status = screen.getByRole('status');
+
+        expect(status).toHaveTextContent('Atualizado há 10s');
+        expect(status).toHaveAttribute('aria-live', 'polite');
     });
 
     it('quando inativo mostra updatedLabel ou nada quando ausente', () => {
@@ -201,7 +206,9 @@ describe('PollingIndicator', () => {
             <PollingIndicator active={false} updatedLabel="Atualizado agora" />,
         );
 
-        expect(screen.getByText('Atualizado agora')).toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent(
+            'Atualizado agora',
+        );
         expect(
             container.querySelector('[data-slot="polling-indicator"]'),
         ).toHaveAttribute('data-active', 'false');

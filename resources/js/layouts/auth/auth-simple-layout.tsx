@@ -15,11 +15,10 @@ export default function AuthSimpleLayout({
                     <div className="flex flex-col items-center gap-4">
                         <Link
                             href={home()}
-                            className="flex flex-col items-center gap-2 rounded-md font-medium focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
+                            className="flex flex-col items-center gap-2 rounded-md font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                             aria-label="Reembolsos"
                         >
                             <BrandMark size="md" tone="default" />
-                            <span className="sr-only">{title}</span>
                         </Link>
 
                         <div className="space-y-2 text-center">

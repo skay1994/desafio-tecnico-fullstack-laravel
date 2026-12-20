@@ -6,7 +6,9 @@ export default function InputError({
     message,
     className = '',
     ...props
-}: HTMLAttributes<HTMLParagraphElement> & { message?: string }) {
+}: Omit<HTMLAttributes<HTMLParagraphElement>, 'children'> & {
+    message?: string;
+}) {
     return message ? (
         <p
             data-slot="input-error"

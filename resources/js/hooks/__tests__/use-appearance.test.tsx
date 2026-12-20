@@ -1,6 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockMatchMedia, resetThemeState } from '@/test/setup';
+import {
+    mockMatchMedia,
+    resetThemeState,
+    setSystemPrefersDark,
+} from '@/test/setup';
 
 describe('useAppearance', () => {
     beforeEach(() => {
@@ -64,6 +68,73 @@ describe('useAppearance', () => {
 
         expect(result.current.appearance).toBe('light');
         expect(result.current.resolvedAppearance).toBe('light');
+    });
+
+    it('prioriza o cookie do servidor quando localStorage diverge', async () => {
+        window.localStorage.setItem('appearance', 'light');
+        document.cookie = 'appearance=dark;path=/';
+
+        const { initializeTheme, useAppearance } =
+            await import('@/hooks/use-appearance');
+
+        initializeTheme();
+
+        expect(document.documentElement).toHaveClass('dark');
+        expect(document.cookie).toContain('appearance=dark');
+
+        const { result } = renderHook(() => useAppearance());
+
+        expect(result.current.appearance).toBe('dark');
+        expect(result.current.resolvedAppearance).toBe('dark');
+    });
+
+    it('ignora cookie malformado sem lançar erro e usa o fallback dark', async () => {
+        document.cookie = 'appearance=%;path=/';
+
+        const { initializeTheme, useAppearance } =
+            await import('@/hooks/use-appearance');
+
+        expect(() => initializeTheme()).not.toThrow();
+        expect(document.documentElement).toHaveClass('dark');
+        expect(document.documentElement.style.colorScheme).toBe('dark');
+
+        const { result } = renderHook(() => useAppearance());
+
+        expect(result.current.appearance).toBe('dark');
+        expect(result.current.resolvedAppearance).toBe('dark');
+    });
+
+    it('reage à mudança de prefers-color-scheme quando o tema é system', async () => {
+        mockMatchMedia(false);
+
+        const { initializeTheme, useAppearance } =
+            await import('@/hooks/use-appearance');
+
+        initializeTheme();
+
+        const { result } = renderHook(() => useAppearance());
+
+        act(() => {
+            result.current.updateAppearance('system');
+        });
+
+        expect(result.current.resolvedAppearance).toBe('light');
+        expect(document.documentElement).not.toHaveClass('dark');
+
+        act(() => {
+            setSystemPrefersDark(true);
+        });
+
+        expect(result.current.resolvedAppearance).toBe('dark');
+        expect(document.documentElement).toHaveClass('dark');
+        expect(document.documentElement.style.colorScheme).toBe('dark');
+
+        act(() => {
+            setSystemPrefersDark(false);
+        });
+
+        expect(result.current.resolvedAppearance).toBe('light');
+        expect(document.documentElement).not.toHaveClass('dark');
     });
 
     it('updateAppearance alterna os temas, persiste e dispara re-render', async () => {

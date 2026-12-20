@@ -117,7 +117,7 @@ export default function Profile({
                                                     <Link
                                                         href={send()}
                                                         as="button"
-                                                        className="rounded-sm text-primary underline decoration-primary/35 underline-offset-4 transition-colors hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
+                                                        className="rounded-sm text-primary underline decoration-primary/35 underline-offset-4 transition-colors hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                                                     >
                                                         Click here to resend the
                                                         verification email.

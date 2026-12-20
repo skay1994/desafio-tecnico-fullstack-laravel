@@ -62,6 +62,7 @@ export function BrandMark({
 }: BrandMarkProps) {
     return (
         <span
+            {...props}
             data-slot="brand-mark"
             data-size={size}
             data-tone={tone}
@@ -74,7 +75,6 @@ export function BrandMark({
             role={label ? 'img' : undefined}
             aria-label={label}
             aria-hidden={label ? undefined : true}
-            {...props}
         >
             <ReceiptCheckIcon />
         </span>

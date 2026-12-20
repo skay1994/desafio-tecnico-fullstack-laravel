@@ -20,7 +20,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
         <div
             data-slot="card-header"
             className={cn(
-                'flex flex-col gap-1.5 px-6 has-data-[slot=card-action]:grid has-data-[slot=card-action]:grid-cols-[1fr_auto]',
+                'flex flex-col gap-1.5 px-6',
                 className,
             )}
             {...props}

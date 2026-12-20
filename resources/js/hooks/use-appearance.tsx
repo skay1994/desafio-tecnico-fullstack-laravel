@@ -43,7 +43,15 @@ const readCookie = (name: string): string | null => {
         .split('; ')
         .find((item) => item.startsWith(`${name}=`));
 
-    return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : null;
+    if (!cookie) {
+        return null;
+    }
+
+    try {
+        return decodeURIComponent(cookie.slice(name.length + 1));
+    } catch {
+        return null;
+    }
 };
 
 const setCookie = (name: string, value: string, days = 365): void => {
@@ -84,9 +92,11 @@ const getStoredAppearance = (): Appearance => {
         return DEFAULT_APPEARANCE;
     }
 
+    // O cookie é a fonte usada pelo servidor no primeiro paint; manter a mesma
+    // precedência no cliente evita divergência de tema (FOUC) entre as camadas.
     return (
-        parseAppearance(readLocalStorage()) ??
         parseAppearance(readCookie(APPEARANCE_STORAGE_KEY)) ??
+        parseAppearance(readLocalStorage()) ??
         DEFAULT_APPEARANCE
     );
 };
@@ -106,6 +116,20 @@ const applyTheme = (appearance: Appearance): void => {
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
 };
 
+type AppearanceSnapshot = {
+    readonly appearance: Appearance;
+    readonly resolvedAppearance: ResolvedAppearance;
+};
+
+const createSnapshot = (appearance: Appearance): AppearanceSnapshot => ({
+    appearance,
+    resolvedAppearance: isDarkMode(appearance) ? 'dark' : 'light',
+});
+
+const SERVER_SNAPSHOT: AppearanceSnapshot = createSnapshot(DEFAULT_APPEARANCE);
+
+let currentSnapshot: AppearanceSnapshot = createSnapshot(currentAppearance);
+
 const subscribe = (callback: () => void) => {
     listeners.add(callback);
 
@@ -122,7 +146,11 @@ const mediaQuery = (): MediaQueryList | null => {
     return window.matchMedia('(prefers-color-scheme: dark)');
 };
 
-const handleSystemThemeChange = (): void => applyTheme(currentAppearance);
+const handleSystemThemeChange = (): void => {
+    applyTheme(currentAppearance);
+    currentSnapshot = createSnapshot(currentAppearance);
+    notify();
+};
 
 const handleStorageChange = (event: StorageEvent): void => {
     if (event.key !== APPEARANCE_STORAGE_KEY) {
@@ -134,7 +162,14 @@ const handleStorageChange = (event: StorageEvent): void => {
     currentAppearance = next;
     applyTheme(next);
     setCookie(APPEARANCE_STORAGE_KEY, next);
+    currentSnapshot = createSnapshot(next);
     notify();
+};
+
+export const THEME_LISTENER_CLEANUP_KEY = '__reembolsosThemeListenerCleanup';
+
+type WindowWithThemeCleanup = Window & {
+    __reembolsosThemeListenerCleanup?: () => void;
 };
 
 export function initializeTheme(): void {
@@ -142,31 +177,37 @@ export function initializeTheme(): void {
         return;
     }
 
+    const themeWindow = window as WindowWithThemeCleanup;
+
+    themeWindow[THEME_LISTENER_CLEANUP_KEY]?.();
+
     const initial = getStoredAppearance();
 
     currentAppearance = initial;
     writeLocalStorage(initial);
     setCookie(APPEARANCE_STORAGE_KEY, initial);
     applyTheme(initial);
+    currentSnapshot = createSnapshot(initial);
     notify();
 
-    // Set up system theme change listener
-    mediaQuery()?.addEventListener('change', handleSystemThemeChange);
+    const query = mediaQuery();
 
-    // Keep tabs in sync
+    query?.addEventListener('change', handleSystemThemeChange);
     window.addEventListener('storage', handleStorageChange);
+
+    themeWindow[THEME_LISTENER_CLEANUP_KEY] = () => {
+        query?.removeEventListener('change', handleSystemThemeChange);
+        window.removeEventListener('storage', handleStorageChange);
+        delete themeWindow[THEME_LISTENER_CLEANUP_KEY];
+    };
 }
 
 export function useAppearance(): UseAppearanceReturn {
-    const appearance: Appearance = useSyncExternalStore(
+    const { appearance, resolvedAppearance } = useSyncExternalStore(
         subscribe,
-        () => currentAppearance,
-        () => DEFAULT_APPEARANCE,
+        () => currentSnapshot,
+        () => SERVER_SNAPSHOT,
     );
-
-    const resolvedAppearance: ResolvedAppearance = isDarkMode(appearance)
-        ? 'dark'
-        : 'light';
 
     const updateAppearance = (mode: Appearance): void => {
         currentAppearance = mode;
@@ -178,6 +219,7 @@ export function useAppearance(): UseAppearanceReturn {
         setCookie(APPEARANCE_STORAGE_KEY, mode);
 
         applyTheme(mode);
+        currentSnapshot = createSnapshot(mode);
         notify();
     };
 

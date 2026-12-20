@@ -22,6 +22,9 @@ export function PollingIndicator({
             <span
                 data-slot="polling-indicator"
                 data-active="false"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
                 className={cn(
                     'inline-flex items-center gap-1.5 text-xs text-muted-foreground',
                     className,
@@ -50,7 +53,12 @@ export function PollingIndicator({
             </span>
             <span>{label}</span>
             {updatedLabel && (
-                <span className="text-muted-foreground/85">
+                <span
+                    role="status"
+                    aria-live="polite"
+                    aria-atomic="true"
+                    className="text-muted-foreground/85"
+                >
                     {' · '}
                     {updatedLabel}
                 </span>

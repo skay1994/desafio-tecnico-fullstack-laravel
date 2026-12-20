@@ -1,18 +1,12 @@
 import { Head } from '@inertiajs/react';
 import { ErrorPage } from '@/components/error-page';
-import type { ErrorPageCode } from '@/components/error-page';
-
-type ErrorActionConfig = {
-    label: string;
-    href?: string;
-    onClick?: () => void;
-};
+import type { ErrorAction, ErrorPageCode } from '@/components/error-page';
 
 type ErrorContent = {
     title: string;
     description: string;
-    primaryAction: ErrorActionConfig;
-    secondaryAction?: ErrorActionConfig;
+    primaryAction: ErrorAction;
+    secondaryAction?: ErrorAction;
 };
 
 const supportedCodes: ErrorPageCode[] = [403, 404, 419, 500, 503];

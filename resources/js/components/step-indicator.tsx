@@ -19,7 +19,11 @@ export function StepIndicator({
     variant = 'horizontal',
     className,
 }: Props) {
-    const safeCurrent = Math.min(Math.max(current, 1), steps.length || 1);
+    if (steps.length === 0) {
+        return null;
+    }
+
+    const safeCurrent = Math.min(Math.max(current, 1), steps.length);
     const currentStep = steps[safeCurrent - 1];
 
     if (variant === 'compact') {
@@ -34,17 +38,20 @@ export function StepIndicator({
                     {steps.map((step, index) => {
                         const stepNumber = index + 1;
                         const isCurrent = stepNumber === safeCurrent;
+                        let barClassName = 'bg-border';
+
+                        if (stepNumber < safeCurrent) {
+                            barClassName = 'bg-primary/50';
+                        } else if (isCurrent) {
+                            barClassName = 'bg-primary';
+                        }
 
                         return (
                             <span
-                                key={step.label}
+                                key={stepNumber}
                                 className={cn(
                                     'h-1 flex-1 rounded-full',
-                                    stepNumber < safeCurrent
-                                        ? 'bg-primary/50'
-                                        : isCurrent
-                                          ? 'bg-primary'
-                                          : 'bg-border',
+                                    barClassName,
                                 )}
                             />
                         );
@@ -77,7 +84,7 @@ export function StepIndicator({
 
                     return (
                         <li
-                            key={step.label}
+                            key={stepNumber}
                             className={cn(
                                 'relative flex min-w-0 items-start',
                                 !isLast && 'sm:pr-5',

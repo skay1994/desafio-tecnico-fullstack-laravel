@@ -7,12 +7,10 @@ import { cn } from '@/lib/utils';
 
 export type ErrorPageCode = 403 | 404 | 419 | 500 | 503;
 
-type ErrorAction = {
+export type ErrorAction = {
     label: string;
-    href?: string;
-    onClick?: () => void;
     icon?: LucideIcon;
-};
+} & ({ href: string; onClick?: never } | { href?: never; onClick: () => void });
 
 type Props = {
     code: ErrorPageCode;

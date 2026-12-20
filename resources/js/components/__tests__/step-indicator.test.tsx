@@ -58,6 +58,18 @@ describe('StepIndicator', () => {
         );
     });
 
+    it('retorna nulo quando não há etapas', () => {
+        const { container, rerender } = render(
+            <StepIndicator steps={[]} current={1} />,
+        );
+
+        expect(container).toBeEmptyDOMElement();
+
+        rerender(<StepIndicator steps={[]} current={1} variant="compact" />);
+
+        expect(container).toBeEmptyDOMElement();
+    });
+
     it('renderiza a variante compacta com texto de etapa atual', () => {
         render(<StepIndicator steps={steps} current={2} variant="compact" />);
 

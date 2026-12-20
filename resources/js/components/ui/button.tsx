@@ -5,7 +5,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-[13.5px] leading-none font-semibold tracking-[-0.005em] whitespace-nowrap transition-[color,box-shadow,background-color,border-color] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35 disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none aria-invalid:border-destructive aria-invalid:ring-destructive-soft [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-[13.5px] leading-none font-semibold tracking-[-0.005em] whitespace-nowrap transition-[color,box-shadow,background-color,border-color] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none aria-invalid:border-destructive aria-invalid:ring-destructive-soft [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     {
         variants: {
             variant: {
@@ -17,7 +17,7 @@ const buttonVariants = cva(
                     'border border-input bg-card text-foreground shadow-xs hover:bg-muted',
                 secondary:
                     'bg-secondary text-secondary-foreground shadow-xs hover:bg-muted',
-                soft: 'bg-primary-soft text-primary-soft-foreground hover:bg-accent',
+                soft: 'bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft/70',
                 ghost: 'hover:bg-muted hover:text-foreground',
                 link: 'text-primary underline-offset-4 hover:underline',
             },

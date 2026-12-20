@@ -12,7 +12,7 @@ export default function AppSidebarLayout({
         <AppShell variant="sidebar">
             <a
                 href="#main-content"
-                className="sr-only rounded-lg bg-card px-3 py-2 text-sm font-medium text-foreground shadow-pop focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:ring-[3px] focus:ring-ring/35 focus:outline-none"
+                className="sr-only rounded-lg bg-card px-3 py-2 text-sm font-medium text-foreground shadow-pop focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:ring-[3px] focus:ring-ring/50 focus:outline-none"
             >
                 Skip to main content
             </a>

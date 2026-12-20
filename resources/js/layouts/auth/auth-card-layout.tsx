@@ -24,7 +24,7 @@ export default function AuthCardLayout({
             <div className="flex w-full max-w-md flex-col gap-6">
                 <Link
                     href={home()}
-                    className="flex items-center gap-2 self-center rounded-md font-medium focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
+                    className="flex items-center gap-2 self-center rounded-md font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                     aria-label="Reembolsos"
                 >
                     <BrandMark size="md" tone="default" />

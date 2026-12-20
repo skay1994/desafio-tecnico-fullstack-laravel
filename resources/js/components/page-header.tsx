@@ -27,7 +27,7 @@ export function PageHeader({
             {back && (
                 <Link
                     href={back.href}
-                    className="mb-3 inline-flex items-center gap-1.5 rounded-sm text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
+                    className="mb-3 inline-flex items-center gap-1.5 rounded-sm text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                 >
                     <ArrowLeft className="size-4" aria-hidden="true" />
                     {back.label}
