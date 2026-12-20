@@ -60,3 +60,46 @@ test('json requests keep the default json error response', function () {
         ->assertNotFound()
         ->assertJsonStructure(['message']);
 });
+
+test('500 in local debug keeps the default debug response instead of error page', function () {
+    $this->app['env'] = 'local';
+    config(['app.debug' => true]);
+
+    Route::get('/test-error-500-debug', fn () => abort(500, 'Falha de teste'));
+
+    $this->get('/test-error-500-debug')
+        ->assertStatus(500)
+        ->assertSee('<title>Server Error</title>', false)
+        ->assertDontSee('data-page=', false)
+        ->assertDontSee('id="app"', false);
+});
+
+test('preserves relevant headers from the original error response', function () {
+    Route::get('/test-error-503-headers', fn () => abort(503, '', [
+        'Retry-After' => '60',
+    ]));
+
+    $this->get('/test-error-503-headers')
+        ->assertStatus(503)
+        ->assertHeader('Retry-After', '60')
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('error')
+            ->where('status', 503));
+});
+
+test('error page respects the appearance cookie on first paint', function () {
+    $response = $this->withUnencryptedCookie('appearance', 'light')
+        ->get('/nao-existe');
+
+    $response
+        ->assertNotFound()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('error')
+            ->where('status', 404)
+            ->where('appearance', 'light'));
+
+    $response->assertSee('<meta name="color-scheme" content="light">', false);
+
+    expect($response->getContent())
+        ->not->toMatch('/<html[^>]*\bclass="[^"]*dark/');
+});

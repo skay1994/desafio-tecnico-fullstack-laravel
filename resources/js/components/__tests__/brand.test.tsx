@@ -72,6 +72,7 @@ describe('AppLogo e AppLogoIcon', () => {
         const wordmark = screen.getByText('Reembolsos');
 
         expect(wordmark).toBeInTheDocument();
+        expect(wordmark.parentElement).toHaveAttribute('aria-hidden', 'true');
         expect(wordmark.parentElement).toHaveClass(
             'group-data-[collapsible=icon]:hidden',
         );
@@ -80,7 +81,9 @@ describe('AppLogo e AppLogoIcon', () => {
 
         expect(mark).toHaveAttribute('data-size', 'md');
         expect(mark).toHaveAttribute('data-tone', 'mint');
-        expect(mark).toHaveAttribute('aria-hidden', 'true');
+        expect(mark).toHaveAttribute('role', 'img');
+        expect(mark).toHaveAttribute('aria-label', 'Reembolsos');
+        expect(mark).not.toHaveAttribute('aria-hidden');
         expect(mark).toHaveClass('group-data-[collapsible=icon]:size-8!');
     });
 

@@ -83,4 +83,29 @@ describe('StepIndicator', () => {
         expect(screen.queryByRole('list')).not.toBeInTheDocument();
         expect(screen.getAllByText('Etapa 2 de 3 · Revisão')).toHaveLength(1);
     });
+
+    it('trata current não finito como primeiro passo', () => {
+        const { rerender } = render(
+            <StepIndicator steps={steps} current={Number.NaN} />,
+        );
+
+        const items = screen.getAllByRole('listitem');
+
+        expect(items[0]).toHaveAttribute('aria-current', 'step');
+        expect(items[0]).toHaveTextContent('(atual)');
+        expect(items[1]).not.toHaveAttribute('aria-current');
+
+        rerender(
+            <StepIndicator
+                steps={steps}
+                current={Number.NaN}
+                variant="compact"
+            />,
+        );
+
+        expect(screen.getByText('Etapa 1 de 3 · Despesas')).toHaveAttribute(
+            'aria-current',
+            'step',
+        );
+    });
 });

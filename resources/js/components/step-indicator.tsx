@@ -23,7 +23,8 @@ export function StepIndicator({
         return null;
     }
 
-    const safeCurrent = Math.min(Math.max(current, 1), steps.length);
+    const rawCurrent = Number.isFinite(current) ? current : 1;
+    const safeCurrent = Math.min(Math.max(rawCurrent, 1), steps.length);
     const currentStep = steps[safeCurrent - 1];
 
     if (variant === 'compact') {

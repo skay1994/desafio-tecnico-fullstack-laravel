@@ -7,6 +7,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\View;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -43,8 +44,30 @@ return Application::configure(basePath: dirname(__DIR__))
                 return $response;
             }
 
-            return Inertia::render('error', ['status' => $status])
+            $appearance = $request->cookie('appearance');
+
+            if (! in_array($appearance, ['light', 'dark', 'system'], true)) {
+                $appearance = 'dark';
+            }
+
+            View::share('appearance', $appearance);
+
+            $errorResponse = Inertia::render('error', [
+                'status' => $status,
+                'appearance' => $appearance,
+            ])
                 ->toResponse($request)
                 ->setStatusCode($status);
+
+            foreach (['Retry-After', 'Allow'] as $header) {
+                if ($response->headers->has($header)) {
+                    $errorResponse->headers->set(
+                        $header,
+                        $response->headers->get($header),
+                    );
+                }
+            }
+
+            return $errorResponse;
         });
     })->create();

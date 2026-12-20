@@ -1,14 +1,23 @@
+@php
+    $appearance = in_array($appearance ?? null, ['light', 'dark', 'system'], true)
+        ? $appearance
+        : request()->cookie('appearance');
+
+    if (! in_array($appearance, ['light', 'dark', 'system'], true)) {
+        $appearance = 'dark';
+    }
+@endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'dark') === 'dark'])>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => $appearance === 'dark'])>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="color-scheme" content="{{ ($appearance ?? 'dark') === 'light' ? 'light' : (($appearance ?? 'dark') === 'system' ? 'light dark' : 'dark') }}">
+        <meta name="color-scheme" content="{{ $appearance === 'light' ? 'light' : ($appearance === 'system' ? 'light dark' : 'dark') }}">
 
         {{-- Inline script to apply the stored appearance before first paint (dark is the default) --}}
         <script>
             (function() {
-                const appearance = '{{ $appearance ?? "dark" }}';
+                const appearance = '{{ $appearance }}';
 
                 if (appearance === 'system') {
                     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;

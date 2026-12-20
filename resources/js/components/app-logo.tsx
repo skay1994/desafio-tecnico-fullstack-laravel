@@ -23,9 +23,13 @@ export default function AppLogo({
             <BrandMark
                 size={size}
                 tone={tone}
+                label="Reembolsos"
                 className="group-data-[collapsible=icon]:size-8!"
             />
-            <span className="grid min-w-0 flex-1 text-left text-sm group-data-[collapsible=icon]:hidden">
+            <span
+                className="grid min-w-0 flex-1 text-left text-sm group-data-[collapsible=icon]:hidden"
+                aria-hidden="true"
+            >
                 <span className="truncate text-[17px] leading-tight font-semibold tracking-[-0.025em]">
                     Reembolsos
                 </span>
