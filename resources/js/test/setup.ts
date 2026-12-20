@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+import { THEME_LISTENER_CLEANUP_KEY } from '@/hooks/use-appearance';
 
 type ChangeListener = (event: MediaQueryListEvent) => void;
 
@@ -91,10 +92,10 @@ export function clearCookies(): void {
 
 export function resetThemeState(): void {
     const themeWindow = window as Window & {
-        __reembolsosThemeListenerCleanup?: () => void;
+        [THEME_LISTENER_CLEANUP_KEY]?: () => void;
     };
 
-    themeWindow.__reembolsosThemeListenerCleanup?.();
+    themeWindow[THEME_LISTENER_CLEANUP_KEY]?.();
     window.localStorage.clear();
     clearCookies();
     document.documentElement.classList.remove('dark', 'light');

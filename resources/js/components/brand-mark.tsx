@@ -13,12 +13,12 @@ const sizeStyles: Record<BrandMarkSize, string> = {
 const toneStyles: Record<BrandMarkTone, string> = {
     default: 'bg-primary text-primary-foreground',
     mint: 'bg-sidebar-primary text-sidebar-primary-foreground',
-    inverse: 'bg-primary-foreground/15 text-primary-foreground',
+    inverse: 'bg-primary-foreground text-primary',
 };
 
 type ReceiptCheckIconProps = Omit<
     SVGAttributes<SVGSVGElement>,
-    'aria-hidden' | 'focusable'
+    'aria-hidden' | 'focusable' | 'viewBox' | 'fill' | 'stroke' | 'xmlns'
 > & {
     strokeWidth?: number;
 };

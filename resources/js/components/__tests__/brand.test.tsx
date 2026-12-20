@@ -22,7 +22,7 @@ describe('BrandMark', () => {
     it.each([
         ['sm', 'mint', 'size-7', 'bg-sidebar-primary'],
         ['md', 'default', 'size-9', 'bg-primary'],
-        ['lg', 'inverse', 'size-12', 'bg-primary-foreground/15'],
+        ['lg', 'inverse', 'size-12', 'bg-primary-foreground'],
     ] as const)(
         'expõe o tamanho %s e o tom %s',
         (size, tone, sizeClass, toneClass) => {
@@ -34,6 +34,10 @@ describe('BrandMark', () => {
             expect(mark).toHaveAttribute('data-tone', tone);
             expect(mark).not.toHaveAttribute('aria-hidden');
             expect(mark).toHaveClass(sizeClass, toneClass);
+
+            if (tone === 'inverse') {
+                expect(mark).toHaveClass('text-primary');
+            }
         },
     );
 

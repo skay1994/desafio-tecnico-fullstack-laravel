@@ -130,6 +130,8 @@ const createSnapshot = (appearance: Appearance): AppearanceSnapshot => ({
 
 const createServerSnapshot = (appearance: Appearance): AppearanceSnapshot => ({
     appearance,
+    // O SSR não conhece a preferência do SO: `system` resolve como `dark`
+    // para hidratação determinística; o cliente aplica o valor real depois.
     resolvedAppearance: appearance === 'light' ? 'light' : 'dark',
 });
 
@@ -139,6 +141,7 @@ let serverSnapshot: AppearanceSnapshot =
 let currentSnapshot: AppearanceSnapshot = createSnapshot(currentAppearance);
 
 export function setServerAppearance(value: unknown): void {
+    // Snapshot SSR determinístico, independente de window/matchMedia.
     serverSnapshot = createServerSnapshot(
         parseAppearance(value) ?? DEFAULT_APPEARANCE,
     );

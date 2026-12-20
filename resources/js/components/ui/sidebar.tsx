@@ -73,9 +73,13 @@ function SidebarProvider({
       const active = document.activeElement
       if (
         active instanceof HTMLElement &&
+        active !== document.body &&
+        active !== document.documentElement &&
         !active.closest('[data-slot="sheet-content"]')
       ) {
         mobileTriggerRef.current = active
+      } else {
+        mobileTriggerRef.current = null
       }
     }
     setOpenMobile(open)
