@@ -53,6 +53,7 @@ import {
     IDENTIFICATION_FIELDS,
     isExpenseRowEmpty,
     labelForOption,
+    resolveActionError,
     validateExpenseRow,
     validateIdentification,
 } from '@/lib/reimbursement';
@@ -145,6 +146,8 @@ export default function ReimbursementRequestForm({
     const [currentStep, setCurrentStep] = useState(0);
     const [clientErrors, setClientErrors] = useState<ClientErrors>({});
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [chainedSubmitting, setChainedSubmitting] = useState(false);
+    const [actionError, setActionError] = useState<string | null>(null);
     const stepFocusRef = useRef<HTMLDivElement>(null);
     const didMountRef = useRef(false);
 
@@ -157,6 +160,7 @@ export default function ReimbursementRequestForm({
         justification: request?.justification ?? '',
         expenses: initialExpenseRows(request),
     }));
+    const processing = form.processing || chainedSubmitting;
     const serverErrors = form.errors as Record<string, string | undefined>;
 
     const nonEmptyRows = useMemo(
@@ -223,10 +227,30 @@ export default function ReimbursementRequestForm({
         );
     };
 
+    const clearGeneralServerErrors = () => {
+        const generalKeys = Object.keys(
+            form.errors as Record<string, string | undefined>,
+        ).filter((key) => key === 'status' || key === 'message');
+
+        if (generalKeys.length === 0) {
+            return;
+        }
+
+        (form.clearErrors as unknown as (...fields: string[]) => void)(
+            ...generalKeys,
+        );
+    };
+
+    const clearActionFeedback = () => {
+        setActionError(null);
+        clearGeneralServerErrors();
+    };
+
     const updateField = (
         field: keyof IdentificationFormData,
         value: string,
     ) => {
+        clearActionFeedback();
         form.setData((previous) => ({ ...previous, [field]: value }));
         clearErrorKey(field);
     };
@@ -236,6 +260,8 @@ export default function ReimbursementRequestForm({
         field: keyof Omit<ExpenseFormRow, 'key'>,
         value: string,
     ) => {
+        clearActionFeedback();
+
         const row = form.data.expenses.find((item) => item.key === key);
         const nextRow = row ? { ...row, [field]: value } : null;
         const membershipChanges =
@@ -262,6 +288,11 @@ export default function ReimbursementRequestForm({
     };
 
     const addExpense = () => {
+        if (processing) {
+            return;
+        }
+
+        clearActionFeedback();
         clearServerExpenseErrors();
         form.setData((previous) => ({
             ...previous,
@@ -280,10 +311,11 @@ export default function ReimbursementRequestForm({
     };
 
     const removeExpense = (key: string) => {
-        if (form.processing) {
+        if (processing) {
             return;
         }
 
+        clearActionFeedback();
         clearServerExpenseErrors();
         form.setData((previous) => ({
             ...previous,
@@ -348,8 +380,12 @@ export default function ReimbursementRequestForm({
 
         setClientErrors(next);
 
+        const valid =
+            !hasErrorsInValidationScope(next, scope) &&
+            !hasErrorsInValidationScope(serverErrors, scope);
+
         return {
-            valid: !hasErrorsInValidationScope(next, scope),
+            valid,
             errors: next,
         };
     };
@@ -401,7 +437,27 @@ export default function ReimbursementRequestForm({
         }
     };
 
+    const handleServerErrors = (errors: Record<string, string>) => {
+        setActionError(resolveActionError(errors));
+        scrollAndJumpToErrors(errors);
+    };
+
+    const goToStep = (step: number) => {
+        if (processing) {
+            return;
+        }
+
+        clearActionFeedback();
+        setCurrentStep(step);
+    };
+
     const handleAdvance = () => {
+        if (processing) {
+            return;
+        }
+
+        clearActionFeedback();
+
         if (currentStep === 0) {
             const result = runValidation('identification', false);
 
@@ -426,6 +482,11 @@ export default function ReimbursementRequestForm({
     };
 
     const handleBack = () => {
+        if (processing) {
+            return;
+        }
+
+        clearActionFeedback();
         setCurrentStep((step) => Math.max(0, step - 1));
     };
 
@@ -439,9 +500,11 @@ export default function ReimbursementRequestForm({
     });
 
     const handleSaveDraft = () => {
-        if (form.processing) {
+        if (processing) {
             return;
         }
+
+        clearActionFeedback();
 
         const validation = runValidation('all', false);
 
@@ -454,9 +517,7 @@ export default function ReimbursementRequestForm({
         const payload = buildPayload();
         const options = {
             preserveScroll: true,
-            onError: (errors: Record<string, string>) => {
-                scrollAndJumpToErrors(errors);
-            },
+            onError: handleServerErrors,
         };
 
         form.transform(() => payload);
@@ -469,9 +530,11 @@ export default function ReimbursementRequestForm({
     };
 
     const handleSubmit = () => {
-        if (form.processing) {
+        if (processing) {
             return;
         }
+
+        clearActionFeedback();
 
         const validation = runValidation('all', true);
 
@@ -484,7 +547,7 @@ export default function ReimbursementRequestForm({
 
         const payload = buildPayload();
         const onError = (errors: Record<string, string>) => {
-            scrollAndJumpToErrors(errors);
+            handleServerErrors(errors);
         };
 
         setConfirmOpen(false);
@@ -514,10 +577,18 @@ export default function ReimbursementRequestForm({
                     return;
                 }
 
+                setChainedSubmitting(true);
+
                 form.transform(() => payload);
                 form.post(submitRoute.url(draft.uuid), {
                     preserveScroll: true,
-                    onError,
+                    onError: (errors: Record<string, string>) => {
+                        setChainedSubmitting(false);
+                        handleServerErrors(errors);
+                    },
+                    onFinish: () => {
+                        setChainedSubmitting(false);
+                    },
                 });
             },
         });
@@ -534,8 +605,6 @@ export default function ReimbursementRequestForm({
             href: isEdit && request ? editRoute(request.uuid) : createRoute(),
         },
     ];
-
-    const processing = form.processing;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -554,6 +623,18 @@ export default function ReimbursementRequestForm({
             />
 
             <FlashMessage />
+
+            {actionError && (
+                <div className="mb-5">
+                    <Alert variant="destructive" role="alert">
+                        <CircleAlert aria-hidden="true" />
+                        <AlertTitle>
+                            Não foi possível concluir a ação
+                        </AlertTitle>
+                        <AlertDescription>{actionError}</AlertDescription>
+                    </Alert>
+                </div>
+            )}
 
             <div className="space-y-5">
                 <SectionCard contentClassName="px-5 py-5 md:px-[22px]">
@@ -781,16 +862,28 @@ export default function ReimbursementRequestForm({
                                 </div>
 
                                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 max-sm:flex-col max-sm:items-stretch">
-                                    <Button
-                                        asChild
-                                        variant="ghost"
-                                        className="max-sm:w-full"
-                                    >
-                                        <Link href={indexRoute.url()}>
+                                    {processing ? (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            disabled
+                                            className="max-sm:w-full"
+                                        >
                                             <ArrowLeft aria-hidden="true" />
                                             Cancelar
-                                        </Link>
-                                    </Button>
+                                        </Button>
+                                    ) : (
+                                        <Button
+                                            asChild
+                                            variant="ghost"
+                                            className="max-sm:w-full"
+                                        >
+                                            <Link href={indexRoute.url()}>
+                                                <ArrowLeft aria-hidden="true" />
+                                                Cancelar
+                                            </Link>
+                                        </Button>
+                                    )}
 
                                     <div className="flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
                                         <Button
@@ -810,6 +903,7 @@ export default function ReimbursementRequestForm({
                                         <Button
                                             type="button"
                                             onClick={handleAdvance}
+                                            disabled={processing}
                                             className="max-sm:w-full"
                                         >
                                             Avançar
@@ -839,6 +933,7 @@ export default function ReimbursementRequestForm({
                                             type="button"
                                             variant="ghost"
                                             onClick={handleBack}
+                                            disabled={processing}
                                         >
                                             <ArrowLeft aria-hidden="true" />
                                             Voltar
@@ -858,6 +953,7 @@ export default function ReimbursementRequestForm({
                                             <Button
                                                 type="button"
                                                 onClick={handleAdvance}
+                                                disabled={processing}
                                                 className="max-sm:w-full"
                                             >
                                                 Revisar
@@ -900,6 +996,7 @@ export default function ReimbursementRequestForm({
                                                 type="button"
                                                 variant="outline"
                                                 onClick={addExpense}
+                                                disabled={processing}
                                                 className="mt-4"
                                             >
                                                 <Plus aria-hidden="true" />
@@ -1314,7 +1411,8 @@ export default function ReimbursementRequestForm({
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            onClick={() => setCurrentStep(0)}
+                                            onClick={() => goToStep(0)}
+                                            disabled={processing}
                                             aria-label="Editar identificação"
                                         >
                                             Editar
@@ -1374,7 +1472,8 @@ export default function ReimbursementRequestForm({
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            onClick={() => setCurrentStep(1)}
+                                            onClick={() => goToStep(1)}
+                                            disabled={processing}
                                             aria-label="Editar despesas"
                                         >
                                             Editar
@@ -1446,6 +1545,7 @@ export default function ReimbursementRequestForm({
                                             type="button"
                                             variant="ghost"
                                             onClick={handleBack}
+                                            disabled={processing}
                                             className="max-sm:w-full"
                                         >
                                             <ArrowLeft aria-hidden="true" />
