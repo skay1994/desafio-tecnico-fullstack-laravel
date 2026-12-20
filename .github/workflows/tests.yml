@@ -74,6 +74,9 @@ jobs:
       - name: Type check
         run: npm run types:check
 
+      - name: Frontend unit tests
+        run: npm run test:unit
+
       - name: Pint
         run: vendor/bin/pint --test
 
