@@ -5,6 +5,8 @@ import {
     formatCpfInput,
     formatDateBr,
     formatDateTimeBr,
+    getExpenseErrorKeys,
+    hasErrorsInValidationScope,
     isExpenseRowEmpty,
     isValidCpf,
     MAX_MONEY_CENTS,
@@ -203,6 +205,43 @@ describe('despesas do wizard', () => {
                 notes: '',
             },
         ]);
+    });
+});
+
+describe('escopo de validação e erros de despesas', () => {
+    it('não bloqueia identificação válida por erro de despesa de outro escopo', () => {
+        const errors = {
+            'expenses.row-1.amount': 'O campo valor é obrigatório.',
+        };
+
+        expect(hasErrorsInValidationScope(errors, 'identification')).toBe(
+            false,
+        );
+        expect(hasErrorsInValidationScope(errors, 'expenses')).toBe(true);
+        expect(hasErrorsInValidationScope(errors, 'all')).toBe(true);
+    });
+
+    it('não bloqueia despesas válidas por erro de identificação de outro escopo', () => {
+        const errors = {
+            cpf: 'O campo CPF não é um CPF válido.',
+        };
+
+        expect(hasErrorsInValidationScope(errors, 'identification')).toBe(true);
+        expect(hasErrorsInValidationScope(errors, 'expenses')).toBe(false);
+        expect(hasErrorsInValidationScope(errors, 'all')).toBe(true);
+        expect(hasErrorsInValidationScope({}, 'all')).toBe(false);
+    });
+
+    it('lista apenas chaves de erro de despesas para limpeza/remap', () => {
+        expect(
+            getExpenseErrorKeys({
+                cpf: 'erro de identificação',
+                expenses: 'erro geral de despesas',
+                'expenses.0.amount': 'valor inválido',
+                'expenses.1.notes': 'observação longa',
+                outro: 'mantido',
+            }),
+        ).toEqual(['expenses', 'expenses.0.amount', 'expenses.1.notes']);
     });
 });
 

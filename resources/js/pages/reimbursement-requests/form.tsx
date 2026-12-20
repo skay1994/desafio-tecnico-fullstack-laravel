@@ -48,6 +48,9 @@ import {
     calculateTotalCents,
     formatCpfInput,
     formatDateBr,
+    getExpenseErrorKeys,
+    hasErrorsInValidationScope,
+    IDENTIFICATION_FIELDS,
     isExpenseRowEmpty,
     labelForOption,
     validateExpenseRow,
@@ -136,6 +139,7 @@ export default function ReimbursementRequestForm({
     request,
     defaults,
     categoryOptions,
+    amountLimitLabel,
 }: ReimbursementFormPageProps) {
     const isEdit = mode === 'edit' && request !== null;
     const [currentStep, setCurrentStep] = useState(0);
@@ -205,6 +209,20 @@ export default function ReimbursementRequestForm({
         });
     };
 
+    const clearServerExpenseErrors = () => {
+        const expenseKeys = getExpenseErrorKeys(
+            form.errors as Record<string, unknown>,
+        );
+
+        if (expenseKeys.length === 0) {
+            return;
+        }
+
+        (form.clearErrors as unknown as (...fields: string[]) => void)(
+            ...expenseKeys,
+        );
+    };
+
     const updateField = (
         field: keyof IdentificationFormData,
         value: string,
@@ -218,23 +236,33 @@ export default function ReimbursementRequestForm({
         field: keyof Omit<ExpenseFormRow, 'key'>,
         value: string,
     ) => {
-        const index = nonEmptyRows.findIndex((row) => row.key === key);
+        const row = form.data.expenses.find((item) => item.key === key);
+        const nextRow = row ? { ...row, [field]: value } : null;
+        const membershipChanges =
+            row !== undefined &&
+            nextRow !== null &&
+            isExpenseRowEmpty(row) !== isExpenseRowEmpty(nextRow);
+        const index = nonEmptyRows.findIndex((item) => item.key === key);
 
         form.setData((previous) => ({
             ...previous,
-            expenses: previous.expenses.map((row) =>
-                row.key === key ? { ...row, [field]: value } : row,
+            expenses: previous.expenses.map((item) =>
+                item.key === key ? { ...item, [field]: value } : item,
             ),
         }));
 
         clearErrorKey(`expenses.${key}.${field}`);
 
-        if (index >= 0) {
+        if (membershipChanges) {
+            clearServerExpenseErrors();
+            clearExpenseErrorsForRow(key);
+        } else if (index >= 0) {
             form.clearErrors(`expenses.${index}.${field}` as never);
         }
     };
 
     const addExpense = () => {
+        clearServerExpenseErrors();
         form.setData((previous) => ({
             ...previous,
             expenses: [...previous.expenses, emptyExpenseRow()],
@@ -256,6 +284,7 @@ export default function ReimbursementRequestForm({
             return;
         }
 
+        clearServerExpenseErrors();
         form.setData((previous) => ({
             ...previous,
             expenses: previous.expenses.filter((row) => row.key !== key),
@@ -268,16 +297,9 @@ export default function ReimbursementRequestForm({
         requireAtLeastOneExpense: boolean,
     ): { valid: boolean; errors: ClientErrors } => {
         const next = { ...clientErrors };
-        const identificationFields: Array<keyof IdentificationFormData> = [
-            'requester_name',
-            'cpf',
-            'email',
-            'department',
-            'justification',
-        ];
 
         if (scope === 'identification' || scope === 'all') {
-            identificationFields.forEach((field) => {
+            IDENTIFICATION_FIELDS.forEach((field) => {
                 delete next[field];
             });
 
@@ -327,7 +349,7 @@ export default function ReimbursementRequestForm({
         setClientErrors(next);
 
         return {
-            valid: Object.keys(next).length === 0,
+            valid: !hasErrorsInValidationScope(next, scope),
             errors: next,
         };
     };
@@ -372,13 +394,7 @@ export default function ReimbursementRequestForm({
             setCurrentStep(1);
         } else if (
             keys.some((key) =>
-                [
-                    'requester_name',
-                    'cpf',
-                    'email',
-                    'department',
-                    'justification',
-                ].includes(key),
+                (IDENTIFICATION_FIELDS as readonly string[]).includes(key),
             )
         ) {
             setCurrentStep(0);
@@ -1510,9 +1526,10 @@ export default function ReimbursementRequestForm({
                             <Info aria-hidden="true" />
                             <AlertTitle>Análise assíncrona</AlertTitle>
                             <AlertDescription>
-                                Despesas acima de R$ 500,00, com data posterior
-                                ao processamento ou com comprovante repetido são
-                                aceitas no envio e avaliadas durante a análise.
+                                Despesas acima de {amountLimitLabel}, com data
+                                posterior ao processamento ou com comprovante
+                                repetido são aceitas no envio e avaliadas
+                                durante a análise.
                             </AlertDescription>
                         </Alert>
                     </aside>

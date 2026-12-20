@@ -24,6 +24,41 @@ export type IdentificationErrors = Partial<
     Record<keyof IdentificationFormData, string>
 >;
 
+export const IDENTIFICATION_FIELDS = [
+    'requester_name',
+    'cpf',
+    'email',
+    'department',
+    'justification',
+] as const satisfies readonly (keyof IdentificationFormData)[];
+
+export type ValidationScope = 'identification' | 'expenses' | 'all';
+
+export function isExpenseErrorKey(key: string): boolean {
+    return key === 'expenses' || key.startsWith('expenses.');
+}
+
+export function hasErrorsInValidationScope(
+    errors: Record<string, string | undefined>,
+    scope: ValidationScope,
+): boolean {
+    if (scope === 'all') {
+        return Object.values(errors).some((message) => Boolean(message));
+    }
+
+    if (scope === 'identification') {
+        return IDENTIFICATION_FIELDS.some((field) => Boolean(errors[field]));
+    }
+
+    return Object.keys(errors).some(
+        (key) => Boolean(errors[key]) && isExpenseErrorKey(key),
+    );
+}
+
+export function getExpenseErrorKeys(errors: Record<string, unknown>): string[] {
+    return Object.keys(errors).filter(isExpenseErrorKey);
+}
+
 export type ExpenseErrors = Partial<
     Record<keyof ReimbursementExpenseFormData, string>
 >;
