@@ -672,7 +672,7 @@ export default function ReimbursementRequestForm({
                                 description="Informe os dados do solicitante do reembolso."
                                 icon={UserRound}
                             >
-                                <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="grid items-start gap-4 sm:grid-cols-2">
                                     <div className="grid gap-1.5 sm:col-span-2">
                                         <Label htmlFor="requester_name">
                                             Nome do solicitante
@@ -1067,7 +1067,7 @@ export default function ReimbursementRequestForm({
                                                                     </Button>
                                                                 </div>
 
-                                                                <div className="grid gap-4 sm:grid-cols-2">
+                                                                <div className="grid items-start gap-4 sm:grid-cols-2">
                                                                     <div className="grid gap-1.5">
                                                                         <Label
                                                                             htmlFor={`expense-${expense.key}-category`}
