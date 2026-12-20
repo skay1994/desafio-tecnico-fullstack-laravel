@@ -114,7 +114,7 @@ O núcleo backend já inclui o Job `ProcessReimbursementRequest`, as Actions `Sa
 
 Telas e rotas de solicitações (issue 12), autenticadas e verificadas:
 - `/reimbursement-requests` — listagem com filtros de situação/período, paginação, tabela/cards e polling automático enquanto houver solicitações `pending`/`processing` (pausa com a aba oculta);
-- `/reimbursement-requests/create` — wizard de 3 etapas (Identificação, Despesas, Revisão) com salvamento de rascunho e envio;
+- `/reimbursement-requests/create` — wizard de 3 etapas (Identificação, Despesas, Revisão) com salvamento de rascunho e envio; o limite RF04 exibido no alerta vem do backend (`amountLimitCents`/`amountLimitLabel`, derivado de `ExpenseAnalyzer::AMOUNT_LIMIT_CENTS`/`MoneyCast`);
 - `/reimbursement-requests/{uuid}/edit` — retomada/edição de rascunho e envio para processamento;
 - `/reimbursement-requests/{uuid}` — detalhes com totais/contagens, despesas aprovadas/reprovadas com motivos, histórico de tentativas e ação “Reprocessar” para solicitações `failed` do dono;
 - item “Solicitações” na sidebar e CTA no painel. O acesso a solicitações de outro usuário retorna 403 e UUID inexistente retorna 404.
@@ -275,7 +275,7 @@ Nunca commite `.env`, `.lerd.local.yaml`, `vendor/`, `node_modules/`, `public/bu
 - Testes do fluxo HTTP/Inertia (issue 12):
   - `HttpFlowTest.php`: convidado/verificação de e-mail, listagem isolada por usuário com filtros/período/combinações/query string/paginação/props sem `id`, create/edit e defaults/rascunho, store/update/submit com erros pt-BR e flashes, negações IDOR/não-rascunho sem alterar dados, aceite de despesas RF04 no submit, show completo/motivos/tentativas/404, retry dono+failed/negações/duplicidade e fluxo HTTP real com fila `database` + worker (`submit → processed → failed → retry → processed`);
   - Vitest: `resources/js/lib/__tests__/reimbursement.test.ts`, `resources/js/hooks/__tests__/use-conditional-polling.test.tsx` e `resources/js/components/__tests__/flash-message.test.tsx` (além da suíte existente).
-- Total validado no estado atual: **429 testes / 2145 asserções** Pest em PostgreSQL e **115 testes Vitest** verdes.
+- Total validado no estado atual: **430 testes / 2158 asserções** Pest em PostgreSQL e **119 testes Vitest** verdes.
 - `tests/TestCase.php` aplica `$this->withoutVite()` no `setUp()`, então `php artisan test` não depende de `public/build` existir.
 - Formatação PHP: `vendor/bin/pint --test` (preset `laravel`).
 - Para validar banco/seeders manualmente no PostgreSQL local:
