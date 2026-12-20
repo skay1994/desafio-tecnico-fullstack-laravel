@@ -194,6 +194,12 @@ function Sidebar({
             } as React.CSSProperties
           }
           side={side}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            document
+              .querySelector<HTMLElement>('[data-slot="sidebar-trigger"]')
+              ?.focus()
+          }}
         >
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
