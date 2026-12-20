@@ -1,0 +1,1576 @@
+import { Head, Link, useForm } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    ArrowRight,
+    CheckCircle2,
+    CircleAlert,
+    FileCheck2,
+    Info,
+    Plus,
+    ReceiptText,
+    Save,
+    Send,
+    Trash2,
+    UserRound,
+    Wallet,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FlashMessage } from '@/components/flash-message';
+import InputError from '@/components/input-error';
+import { MoneyText } from '@/components/money-text';
+import { PageHeader } from '@/components/page-header';
+import { SectionCard } from '@/components/section-card';
+import { StepIndicator } from '@/components/step-indicator';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
+import AppLayout from '@/layouts/app-layout';
+import {
+    buildExpensePayload,
+    calculateTotalCents,
+    formatCpfInput,
+    formatDateBr,
+    isExpenseRowEmpty,
+    labelForOption,
+    validateExpenseRow,
+    validateIdentification,
+} from '@/lib/reimbursement';
+import type {
+    ExpenseFormRow,
+    IdentificationErrors,
+    IdentificationFormData,
+} from '@/lib/reimbursement';
+import {
+    create as createRoute,
+    edit as editRoute,
+    index as indexRoute,
+    store as storeRoute,
+    submit as submitRoute,
+    update as updateRoute,
+} from '@/routes/reimbursement-requests';
+import type { BreadcrumbItem } from '@/types';
+import type {
+    ReimbursementFormPageProps,
+    ReimbursementRequestDraft,
+} from '@/types/reimbursement';
+
+type FormData = IdentificationFormData & {
+    expenses: ExpenseFormRow[];
+};
+
+type ClientErrors = Record<string, string>;
+
+const steps = [
+    {
+        label: 'Identificação',
+        description: 'Dados do solicitante',
+    },
+    {
+        label: 'Despesas',
+        description: 'Itens do reembolso',
+    },
+    {
+        label: 'Revisão',
+        description: 'Confira e envie',
+    },
+];
+
+let expenseKeySequence = 0;
+
+function newExpenseKey(): string {
+    expenseKeySequence += 1;
+
+    return `expense-new-${expenseKeySequence}`;
+}
+
+function emptyExpenseRow(key?: string): ExpenseFormRow {
+    return {
+        key: key ?? newExpenseKey(),
+        category: '',
+        description: '',
+        spent_on: '',
+        amount: '',
+        receipt_number: '',
+        notes: '',
+    };
+}
+
+function initialExpenseRows(
+    request: ReimbursementRequestDraft | null,
+): ExpenseFormRow[] {
+    if (request && request.expenses.length > 0) {
+        return request.expenses.map((expense, index) => ({
+            key: expense.uuid ?? `expense-${index}`,
+            category: expense.category,
+            description: expense.description,
+            spent_on: expense.spent_on ?? '',
+            amount: expense.amount,
+            receipt_number: expense.receipt_number,
+            notes: expense.notes ?? '',
+        }));
+    }
+
+    return [emptyExpenseRow('expense-initial-0')];
+}
+
+export default function ReimbursementRequestForm({
+    mode,
+    request,
+    defaults,
+    categoryOptions,
+}: ReimbursementFormPageProps) {
+    const isEdit = mode === 'edit' && request !== null;
+    const [currentStep, setCurrentStep] = useState(0);
+    const [clientErrors, setClientErrors] = useState<ClientErrors>({});
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const stepFocusRef = useRef<HTMLDivElement>(null);
+    const didMountRef = useRef(false);
+
+    const form = useForm<FormData>(() => ({
+        requester_name:
+            request?.requester_name ?? defaults.requester_name ?? '',
+        cpf: formatCpfInput(request?.cpf ?? ''),
+        email: request?.email ?? defaults.email ?? '',
+        department: request?.department ?? '',
+        justification: request?.justification ?? '',
+        expenses: initialExpenseRows(request),
+    }));
+    const serverErrors = form.errors as Record<string, string | undefined>;
+
+    const nonEmptyRows = useMemo(
+        () => form.data.expenses.filter((row) => !isExpenseRowEmpty(row)),
+        [form.data.expenses],
+    );
+
+    const totalCents = useMemo(
+        () => calculateTotalCents(form.data.expenses),
+        [form.data.expenses],
+    );
+
+    useEffect(() => {
+        if (!didMountRef.current) {
+            didMountRef.current = true;
+
+            return;
+        }
+
+        stepFocusRef.current?.focus();
+    }, [currentStep]);
+
+    const clearErrorKey = (key: string) => {
+        setClientErrors((previous) => {
+            if (!(key in previous)) {
+                return previous;
+            }
+
+            const next = { ...previous };
+            delete next[key];
+
+            return next;
+        });
+
+        form.clearErrors(key as never);
+    };
+
+    const clearExpenseErrorsForRow = (key: string) => {
+        setClientErrors((previous) => {
+            const next: ClientErrors = {};
+            const prefix = `expenses.${key}.`;
+
+            Object.entries(previous).forEach(([errorKey, message]) => {
+                if (!errorKey.startsWith(prefix) && errorKey !== 'expenses') {
+                    next[errorKey] = message;
+                }
+            });
+
+            return next;
+        });
+    };
+
+    const updateField = (
+        field: keyof IdentificationFormData,
+        value: string,
+    ) => {
+        form.setData((previous) => ({ ...previous, [field]: value }));
+        clearErrorKey(field);
+    };
+
+    const updateExpenseField = (
+        key: string,
+        field: keyof Omit<ExpenseFormRow, 'key'>,
+        value: string,
+    ) => {
+        const index = nonEmptyRows.findIndex((row) => row.key === key);
+
+        form.setData((previous) => ({
+            ...previous,
+            expenses: previous.expenses.map((row) =>
+                row.key === key ? { ...row, [field]: value } : row,
+            ),
+        }));
+
+        clearErrorKey(`expenses.${key}.${field}`);
+
+        if (index >= 0) {
+            form.clearErrors(`expenses.${index}.${field}` as never);
+        }
+    };
+
+    const addExpense = () => {
+        form.setData((previous) => ({
+            ...previous,
+            expenses: [...previous.expenses, emptyExpenseRow()],
+        }));
+        setClientErrors((previous) => {
+            if (!('expenses' in previous)) {
+                return previous;
+            }
+
+            const next = { ...previous };
+            delete next.expenses;
+
+            return next;
+        });
+    };
+
+    const removeExpense = (key: string) => {
+        if (form.processing) {
+            return;
+        }
+
+        form.setData((previous) => ({
+            ...previous,
+            expenses: previous.expenses.filter((row) => row.key !== key),
+        }));
+        clearExpenseErrorsForRow(key);
+    };
+
+    const runValidation = (
+        scope: 'identification' | 'expenses' | 'all',
+        requireAtLeastOneExpense: boolean,
+    ): { valid: boolean; errors: ClientErrors } => {
+        const next = { ...clientErrors };
+        const identificationFields: Array<keyof IdentificationFormData> = [
+            'requester_name',
+            'cpf',
+            'email',
+            'department',
+            'justification',
+        ];
+
+        if (scope === 'identification' || scope === 'all') {
+            identificationFields.forEach((field) => {
+                delete next[field];
+            });
+
+            const identificationErrors: IdentificationErrors =
+                validateIdentification({
+                    requester_name: form.data.requester_name,
+                    cpf: form.data.cpf,
+                    email: form.data.email,
+                    department: form.data.department,
+                    justification: form.data.justification,
+                });
+
+            Object.entries(identificationErrors).forEach(([key, message]) => {
+                if (message) {
+                    next[key] = message;
+                }
+            });
+        }
+
+        if (scope === 'expenses' || scope === 'all') {
+            Object.keys(next).forEach((key) => {
+                if (key === 'expenses' || key.startsWith('expenses.')) {
+                    delete next[key];
+                }
+            });
+
+            const rows = form.data.expenses.filter(
+                (row) => !isExpenseRowEmpty(row),
+            );
+
+            if (requireAtLeastOneExpense && rows.length === 0) {
+                next.expenses =
+                    'Adicione pelo menos uma despesa para continuar.';
+            }
+
+            rows.forEach((row) => {
+                const { errors } = validateExpenseRow(row);
+
+                Object.entries(errors).forEach(([field, message]) => {
+                    if (message) {
+                        next[`expenses.${row.key}.${field}`] = message;
+                    }
+                });
+            });
+        }
+
+        setClientErrors(next);
+
+        return {
+            valid: Object.keys(next).length === 0,
+            errors: next,
+        };
+    };
+
+    const fieldError = (
+        field: keyof IdentificationFormData,
+    ): string | undefined =>
+        clientErrors[field] ?? serverErrors[field] ?? undefined;
+
+    const expenseFieldError = (
+        key: string,
+        field: keyof Omit<ExpenseFormRow, 'key'>,
+    ): string | undefined => {
+        const clientError = clientErrors[`expenses.${key}.${field}`];
+
+        if (clientError) {
+            return clientError;
+        }
+
+        const index = nonEmptyRows.findIndex((row) => row.key === key);
+
+        if (index < 0) {
+            return undefined;
+        }
+
+        return serverErrors[`expenses.${index}.${field}`] ?? undefined;
+    };
+
+    const expensesGlobalError =
+        clientErrors.expenses ?? serverErrors.expenses ?? undefined;
+
+    const scrollAndJumpToErrors = (
+        errors: ClientErrors | Record<string, string>,
+    ) => {
+        const keys = Object.keys(errors);
+
+        if (
+            keys.some(
+                (key) => key === 'expenses' || key.startsWith('expenses.'),
+            )
+        ) {
+            setCurrentStep(1);
+        } else if (
+            keys.some((key) =>
+                [
+                    'requester_name',
+                    'cpf',
+                    'email',
+                    'department',
+                    'justification',
+                ].includes(key),
+            )
+        ) {
+            setCurrentStep(0);
+        }
+    };
+
+    const handleAdvance = () => {
+        if (currentStep === 0) {
+            const result = runValidation('identification', false);
+
+            if (!result.valid) {
+                return;
+            }
+
+            setCurrentStep(1);
+
+            return;
+        }
+
+        if (currentStep === 1) {
+            const result = runValidation('expenses', true);
+
+            if (!result.valid) {
+                return;
+            }
+
+            setCurrentStep(2);
+        }
+    };
+
+    const handleBack = () => {
+        setCurrentStep((step) => Math.max(0, step - 1));
+    };
+
+    const buildPayload = () => ({
+        requester_name: form.data.requester_name.trim(),
+        cpf: form.data.cpf.trim(),
+        email: form.data.email.trim(),
+        department: form.data.department.trim(),
+        justification: form.data.justification.trim(),
+        expenses: buildExpensePayload(form.data.expenses),
+    });
+
+    const handleSaveDraft = () => {
+        if (form.processing) {
+            return;
+        }
+
+        const validation = runValidation('all', false);
+
+        if (!validation.valid) {
+            scrollAndJumpToErrors(validation.errors);
+
+            return;
+        }
+
+        const payload = buildPayload();
+        const options = {
+            preserveScroll: true,
+            onError: (errors: Record<string, string>) => {
+                scrollAndJumpToErrors(errors);
+            },
+        };
+
+        form.transform(() => payload);
+
+        if (isEdit && request) {
+            form.put(updateRoute.url(request.uuid), options);
+        } else {
+            form.post(storeRoute.url(), options);
+        }
+    };
+
+    const handleSubmit = () => {
+        if (form.processing) {
+            return;
+        }
+
+        const validation = runValidation('all', true);
+
+        if (!validation.valid) {
+            setConfirmOpen(false);
+            scrollAndJumpToErrors(validation.errors);
+
+            return;
+        }
+
+        const payload = buildPayload();
+        const onError = (errors: Record<string, string>) => {
+            scrollAndJumpToErrors(errors);
+        };
+
+        setConfirmOpen(false);
+
+        if (isEdit && request) {
+            form.transform(() => payload);
+            form.post(submitRoute.url(request.uuid), {
+                preserveScroll: true,
+                onError,
+            });
+
+            return;
+        }
+
+        form.transform(() => payload);
+        form.post(storeRoute.url(), {
+            preserveScroll: true,
+            onError,
+            onSuccess: (page) => {
+                const draft = (
+                    page.props as {
+                        request?: ReimbursementRequestDraft | null;
+                    }
+                ).request;
+
+                if (!draft?.uuid) {
+                    return;
+                }
+
+                form.transform(() => payload);
+                form.post(submitRoute.url(draft.uuid), {
+                    preserveScroll: true,
+                    onError,
+                });
+            },
+        });
+    };
+
+    const pageTitle = isEdit ? 'Editar rascunho' : 'Nova solicitação';
+    const breadcrumbs: BreadcrumbItem[] = [
+        {
+            title: 'Solicitações',
+            href: indexRoute(),
+        },
+        {
+            title: pageTitle,
+            href: isEdit && request ? editRoute(request.uuid) : createRoute(),
+        },
+    ];
+
+    const processing = form.processing;
+
+    return (
+        <AppLayout breadcrumbs={breadcrumbs}>
+            <Head title={pageTitle} />
+
+            <PageHeader
+                eyebrow={
+                    isEdit ? 'Solicitação em rascunho' : 'Nova solicitação'
+                }
+                title={pageTitle}
+                description="Preencha as três etapas para revisar e enviar sua solicitação de reembolso."
+                back={{
+                    href: indexRoute.url(),
+                    label: 'Voltar para solicitações',
+                }}
+            />
+
+            <FlashMessage />
+
+            <div className="space-y-5">
+                <SectionCard contentClassName="px-5 py-5 md:px-[22px]">
+                    <div className="hidden sm:block">
+                        <StepIndicator
+                            steps={steps}
+                            current={currentStep + 1}
+                        />
+                    </div>
+                    <div className="sm:hidden">
+                        <StepIndicator
+                            steps={steps}
+                            current={currentStep + 1}
+                            variant="compact"
+                        />
+                    </div>
+                    <div
+                        ref={stepFocusRef}
+                        tabIndex={-1}
+                        className="sr-only"
+                        aria-live="polite"
+                    >
+                        Etapa {currentStep + 1} de {steps.length}:{' '}
+                        {steps[currentStep].label}
+                    </div>
+                </SectionCard>
+
+                <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+                    <div className="min-w-0 space-y-5">
+                        {currentStep === 0 && (
+                            <SectionCard
+                                title="Identificação"
+                                description="Informe os dados do solicitante do reembolso."
+                                icon={UserRound}
+                            >
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div className="grid gap-1.5 sm:col-span-2">
+                                        <Label htmlFor="requester_name">
+                                            Nome do solicitante
+                                        </Label>
+                                        <Input
+                                            id="requester_name"
+                                            name="requester_name"
+                                            value={form.data.requester_name}
+                                            onChange={(event) =>
+                                                updateField(
+                                                    'requester_name',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            autoComplete="name"
+                                            maxLength={255}
+                                            required
+                                            aria-invalid={
+                                                fieldError('requester_name')
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            aria-describedby={
+                                                fieldError('requester_name')
+                                                    ? 'requester-name-error'
+                                                    : undefined
+                                            }
+                                        />
+                                        <InputError
+                                            id="requester-name-error"
+                                            message={fieldError(
+                                                'requester_name',
+                                            )}
+                                        />
+                                    </div>
+
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="cpf">CPF</Label>
+                                        <Input
+                                            id="cpf"
+                                            name="cpf"
+                                            value={form.data.cpf}
+                                            onChange={(event) =>
+                                                updateField(
+                                                    'cpf',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            onBlur={(event) =>
+                                                updateField(
+                                                    'cpf',
+                                                    formatCpfInput(
+                                                        event.target.value,
+                                                    ),
+                                                )
+                                            }
+                                            inputMode="numeric"
+                                            autoComplete="off"
+                                            autoCorrect="off"
+                                            spellCheck={false}
+                                            placeholder="000.000.000-00"
+                                            required
+                                            aria-invalid={
+                                                fieldError('cpf')
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            aria-describedby={
+                                                fieldError('cpf')
+                                                    ? 'cpf-error'
+                                                    : 'cpf-hint'
+                                            }
+                                        />
+                                        <p
+                                            id="cpf-hint"
+                                            className="text-xs text-muted-foreground"
+                                        >
+                                            O CPF é usado apenas para
+                                            identificação da solicitação.
+                                        </p>
+                                        <InputError
+                                            id="cpf-error"
+                                            message={fieldError('cpf')}
+                                        />
+                                    </div>
+
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="email">E-mail</Label>
+                                        <Input
+                                            id="email"
+                                            name="email"
+                                            type="email"
+                                            value={form.data.email}
+                                            onChange={(event) =>
+                                                updateField(
+                                                    'email',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            autoComplete="email"
+                                            maxLength={255}
+                                            required
+                                            aria-invalid={
+                                                fieldError('email')
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            aria-describedby={
+                                                fieldError('email')
+                                                    ? 'email-error'
+                                                    : undefined
+                                            }
+                                        />
+                                        <InputError
+                                            id="email-error"
+                                            message={fieldError('email')}
+                                        />
+                                    </div>
+
+                                    <div className="grid gap-1.5 sm:col-span-2">
+                                        <Label htmlFor="department">
+                                            Departamento
+                                        </Label>
+                                        <Input
+                                            id="department"
+                                            name="department"
+                                            value={form.data.department}
+                                            onChange={(event) =>
+                                                updateField(
+                                                    'department',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            autoComplete="organization"
+                                            maxLength={255}
+                                            required
+                                            aria-invalid={
+                                                fieldError('department')
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            aria-describedby={
+                                                fieldError('department')
+                                                    ? 'department-error'
+                                                    : undefined
+                                            }
+                                        />
+                                        <InputError
+                                            id="department-error"
+                                            message={fieldError('department')}
+                                        />
+                                    </div>
+
+                                    <div className="grid gap-1.5 sm:col-span-2">
+                                        <Label htmlFor="justification">
+                                            Justificativa
+                                        </Label>
+                                        <Textarea
+                                            id="justification"
+                                            name="justification"
+                                            value={form.data.justification}
+                                            onChange={(event) =>
+                                                updateField(
+                                                    'justification',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            maxLength={2000}
+                                            required
+                                            placeholder="Descreva o motivo das despesas"
+                                            aria-invalid={
+                                                fieldError('justification')
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            aria-describedby={
+                                                fieldError('justification')
+                                                    ? 'justification-error'
+                                                    : undefined
+                                            }
+                                        />
+                                        <InputError
+                                            id="justification-error"
+                                            message={fieldError(
+                                                'justification',
+                                            )}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 max-sm:flex-col max-sm:items-stretch">
+                                    <Button
+                                        asChild
+                                        variant="ghost"
+                                        className="max-sm:w-full"
+                                    >
+                                        <Link href={indexRoute.url()}>
+                                            <ArrowLeft aria-hidden="true" />
+                                            Cancelar
+                                        </Link>
+                                    </Button>
+
+                                    <div className="flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={handleSaveDraft}
+                                            disabled={processing}
+                                            aria-busy={processing}
+                                        >
+                                            {processing ? (
+                                                <Spinner />
+                                            ) : (
+                                                <Save aria-hidden="true" />
+                                            )}
+                                            Salvar rascunho
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            onClick={handleAdvance}
+                                            className="max-sm:w-full"
+                                        >
+                                            Avançar
+                                            <ArrowRight aria-hidden="true" />
+                                        </Button>
+                                    </div>
+                                </div>
+                            </SectionCard>
+                        )}
+
+                        {currentStep === 1 && (
+                            <SectionCard
+                                title="Despesas"
+                                description="Adicione, edite ou remova as despesas do reembolso."
+                                icon={ReceiptText}
+                                action={
+                                    <span className="text-[12.5px] font-medium text-muted-foreground">
+                                        {nonEmptyRows.length}{' '}
+                                        {nonEmptyRows.length === 1
+                                            ? 'despesa'
+                                            : 'despesas'}
+                                    </span>
+                                }
+                                footer={
+                                    <>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            onClick={handleBack}
+                                        >
+                                            <ArrowLeft aria-hidden="true" />
+                                            Voltar
+                                        </Button>
+                                        <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-col">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={handleSaveDraft}
+                                                disabled={processing}
+                                                aria-busy={processing}
+                                                className="max-sm:w-full"
+                                            >
+                                                <Save aria-hidden="true" />
+                                                Salvar rascunho
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                onClick={handleAdvance}
+                                                className="max-sm:w-full"
+                                            >
+                                                Revisar
+                                                <ArrowRight aria-hidden="true" />
+                                            </Button>
+                                        </div>
+                                    </>
+                                }
+                            >
+                                <div className="space-y-4">
+                                    {expensesGlobalError && (
+                                        <Alert
+                                            variant="destructive"
+                                            role="alert"
+                                        >
+                                            <CircleAlert aria-hidden="true" />
+                                            <AlertTitle>
+                                                Verifique as despesas
+                                            </AlertTitle>
+                                            <AlertDescription>
+                                                {expensesGlobalError}
+                                            </AlertDescription>
+                                        </Alert>
+                                    )}
+
+                                    {form.data.expenses.length === 0 ? (
+                                        <div className="rounded-xl border border-dashed border-input p-6 text-center">
+                                            <ReceiptText
+                                                className="mx-auto size-6 text-muted-foreground"
+                                                aria-hidden="true"
+                                            />
+                                            <p className="mt-2 text-sm font-semibold text-foreground">
+                                                Nenhuma despesa adicionada
+                                            </p>
+                                            <p className="mt-1 text-[12.5px] text-muted-foreground">
+                                                Adicione ao menos uma despesa
+                                                para enviar a solicitação.
+                                            </p>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={addExpense}
+                                                className="mt-4"
+                                            >
+                                                <Plus aria-hidden="true" />
+                                                Adicionar despesa
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <ul className="space-y-4">
+                                            {form.data.expenses.map(
+                                                (expense, index) => {
+                                                    const categoryError =
+                                                        expenseFieldError(
+                                                            expense.key,
+                                                            'category',
+                                                        );
+                                                    const descriptionError =
+                                                        expenseFieldError(
+                                                            expense.key,
+                                                            'description',
+                                                        );
+                                                    const spentOnError =
+                                                        expenseFieldError(
+                                                            expense.key,
+                                                            'spent_on',
+                                                        );
+                                                    const amountError =
+                                                        expenseFieldError(
+                                                            expense.key,
+                                                            'amount',
+                                                        );
+                                                    const receiptError =
+                                                        expenseFieldError(
+                                                            expense.key,
+                                                            'receipt_number',
+                                                        );
+                                                    const notesError =
+                                                        expenseFieldError(
+                                                            expense.key,
+                                                            'notes',
+                                                        );
+
+                                                    return (
+                                                        <li key={expense.key}>
+                                                            <fieldset className="rounded-xl border border-border bg-background/40 p-4">
+                                                                <legend className="sr-only">
+                                                                    Despesa{' '}
+                                                                    {index + 1}
+                                                                </legend>
+                                                                <div className="mb-4 flex items-center justify-between gap-3">
+                                                                    <h3 className="text-sm font-semibold text-foreground">
+                                                                        Despesa{' '}
+                                                                        {index +
+                                                                            1}
+                                                                    </h3>
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        onClick={() =>
+                                                                            removeExpense(
+                                                                                expense.key,
+                                                                            )
+                                                                        }
+                                                                        disabled={
+                                                                            processing
+                                                                        }
+                                                                        aria-label={`Remover despesa ${index + 1}`}
+                                                                    >
+                                                                        <Trash2 aria-hidden="true" />
+                                                                        Remover
+                                                                    </Button>
+                                                                </div>
+
+                                                                <div className="grid gap-4 sm:grid-cols-2">
+                                                                    <div className="grid gap-1.5">
+                                                                        <Label
+                                                                            htmlFor={`expense-${expense.key}-category`}
+                                                                        >
+                                                                            Categoria
+                                                                        </Label>
+                                                                        <Select
+                                                                            value={
+                                                                                expense.category
+                                                                            }
+                                                                            onValueChange={(
+                                                                                value,
+                                                                            ) =>
+                                                                                updateExpenseField(
+                                                                                    expense.key,
+                                                                                    'category',
+                                                                                    value,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <SelectTrigger
+                                                                                id={`expense-${expense.key}-category`}
+                                                                                className="w-full"
+                                                                                aria-invalid={
+                                                                                    categoryError
+                                                                                        ? true
+                                                                                        : undefined
+                                                                                }
+                                                                                aria-describedby={
+                                                                                    categoryError
+                                                                                        ? `expense-${expense.key}-category-error`
+                                                                                        : undefined
+                                                                                }
+                                                                            >
+                                                                                <SelectValue placeholder="Selecione a categoria" />
+                                                                            </SelectTrigger>
+                                                                            <SelectContent>
+                                                                                {categoryOptions.map(
+                                                                                    (
+                                                                                        option,
+                                                                                    ) => (
+                                                                                        <SelectItem
+                                                                                            key={
+                                                                                                option.value
+                                                                                            }
+                                                                                            value={
+                                                                                                option.value
+                                                                                            }
+                                                                                        >
+                                                                                            {
+                                                                                                option.label
+                                                                                            }
+                                                                                        </SelectItem>
+                                                                                    ),
+                                                                                )}
+                                                                            </SelectContent>
+                                                                        </Select>
+                                                                        <InputError
+                                                                            id={`expense-${expense.key}-category-error`}
+                                                                            message={
+                                                                                categoryError
+                                                                            }
+                                                                        />
+                                                                    </div>
+
+                                                                    <div className="grid gap-1.5">
+                                                                        <Label
+                                                                            htmlFor={`expense-${expense.key}-spent-on`}
+                                                                        >
+                                                                            Data
+                                                                            da
+                                                                            despesa
+                                                                        </Label>
+                                                                        <Input
+                                                                            id={`expense-${expense.key}-spent-on`}
+                                                                            type="date"
+                                                                            name={`expenses[${index}][spent_on]`}
+                                                                            value={
+                                                                                expense.spent_on
+                                                                            }
+                                                                            onChange={(
+                                                                                event,
+                                                                            ) =>
+                                                                                updateExpenseField(
+                                                                                    expense.key,
+                                                                                    'spent_on',
+                                                                                    event
+                                                                                        .target
+                                                                                        .value,
+                                                                                )
+                                                                            }
+                                                                            required
+                                                                            aria-invalid={
+                                                                                spentOnError
+                                                                                    ? true
+                                                                                    : undefined
+                                                                            }
+                                                                            aria-describedby={
+                                                                                spentOnError
+                                                                                    ? `expense-${expense.key}-spent-on-error`
+                                                                                    : undefined
+                                                                            }
+                                                                        />
+                                                                        <InputError
+                                                                            id={`expense-${expense.key}-spent-on-error`}
+                                                                            message={
+                                                                                spentOnError
+                                                                            }
+                                                                        />
+                                                                    </div>
+
+                                                                    <div className="grid gap-1.5 sm:col-span-2">
+                                                                        <Label
+                                                                            htmlFor={`expense-${expense.key}-description`}
+                                                                        >
+                                                                            Descrição
+                                                                        </Label>
+                                                                        <Input
+                                                                            id={`expense-${expense.key}-description`}
+                                                                            name={`expenses[${index}][description]`}
+                                                                            value={
+                                                                                expense.description
+                                                                            }
+                                                                            onChange={(
+                                                                                event,
+                                                                            ) =>
+                                                                                updateExpenseField(
+                                                                                    expense.key,
+                                                                                    'description',
+                                                                                    event
+                                                                                        .target
+                                                                                        .value,
+                                                                                )
+                                                                            }
+                                                                            maxLength={
+                                                                                255
+                                                                            }
+                                                                            required
+                                                                            aria-invalid={
+                                                                                descriptionError
+                                                                                    ? true
+                                                                                    : undefined
+                                                                            }
+                                                                            aria-describedby={
+                                                                                descriptionError
+                                                                                    ? `expense-${expense.key}-description-error`
+                                                                                    : undefined
+                                                                            }
+                                                                        />
+                                                                        <InputError
+                                                                            id={`expense-${expense.key}-description-error`}
+                                                                            message={
+                                                                                descriptionError
+                                                                            }
+                                                                        />
+                                                                    </div>
+
+                                                                    <div className="grid gap-1.5">
+                                                                        <Label
+                                                                            htmlFor={`expense-${expense.key}-amount`}
+                                                                        >
+                                                                            Valor
+                                                                        </Label>
+                                                                        <Input
+                                                                            id={`expense-${expense.key}-amount`}
+                                                                            name={`expenses[${index}][amount]`}
+                                                                            value={
+                                                                                expense.amount
+                                                                            }
+                                                                            onChange={(
+                                                                                event,
+                                                                            ) =>
+                                                                                updateExpenseField(
+                                                                                    expense.key,
+                                                                                    'amount',
+                                                                                    event
+                                                                                        .target
+                                                                                        .value,
+                                                                                )
+                                                                            }
+                                                                            inputMode="decimal"
+                                                                            autoComplete="off"
+                                                                            placeholder="0,00"
+                                                                            required
+                                                                            aria-invalid={
+                                                                                amountError
+                                                                                    ? true
+                                                                                    : undefined
+                                                                            }
+                                                                            aria-describedby={
+                                                                                amountError
+                                                                                    ? `expense-${expense.key}-amount-error`
+                                                                                    : undefined
+                                                                            }
+                                                                        />
+                                                                        <InputError
+                                                                            id={`expense-${expense.key}-amount-error`}
+                                                                            message={
+                                                                                amountError
+                                                                            }
+                                                                        />
+                                                                    </div>
+
+                                                                    <div className="grid gap-1.5">
+                                                                        <Label
+                                                                            htmlFor={`expense-${expense.key}-receipt`}
+                                                                        >
+                                                                            Número
+                                                                            do
+                                                                            comprovante
+                                                                        </Label>
+                                                                        <Input
+                                                                            id={`expense-${expense.key}-receipt`}
+                                                                            name={`expenses[${index}][receipt_number]`}
+                                                                            value={
+                                                                                expense.receipt_number
+                                                                            }
+                                                                            onChange={(
+                                                                                event,
+                                                                            ) =>
+                                                                                updateExpenseField(
+                                                                                    expense.key,
+                                                                                    'receipt_number',
+                                                                                    event
+                                                                                        .target
+                                                                                        .value,
+                                                                                )
+                                                                            }
+                                                                            maxLength={
+                                                                                255
+                                                                            }
+                                                                            autoComplete="off"
+                                                                            autoCorrect="off"
+                                                                            spellCheck={
+                                                                                false
+                                                                            }
+                                                                            required
+                                                                            aria-invalid={
+                                                                                receiptError
+                                                                                    ? true
+                                                                                    : undefined
+                                                                            }
+                                                                            aria-describedby={
+                                                                                receiptError
+                                                                                    ? `expense-${expense.key}-receipt-error`
+                                                                                    : undefined
+                                                                            }
+                                                                        />
+                                                                        <InputError
+                                                                            id={`expense-${expense.key}-receipt-error`}
+                                                                            message={
+                                                                                receiptError
+                                                                            }
+                                                                        />
+                                                                    </div>
+
+                                                                    <div className="grid gap-1.5 sm:col-span-2">
+                                                                        <Label
+                                                                            htmlFor={`expense-${expense.key}-notes`}
+                                                                        >
+                                                                            Observações{' '}
+                                                                            <span className="text-xs font-normal text-muted-foreground">
+                                                                                (opcional)
+                                                                            </span>
+                                                                        </Label>
+                                                                        <Textarea
+                                                                            id={`expense-${expense.key}-notes`}
+                                                                            name={`expenses[${index}][notes]`}
+                                                                            value={
+                                                                                expense.notes
+                                                                            }
+                                                                            onChange={(
+                                                                                event,
+                                                                            ) =>
+                                                                                updateExpenseField(
+                                                                                    expense.key,
+                                                                                    'notes',
+                                                                                    event
+                                                                                        .target
+                                                                                        .value,
+                                                                                )
+                                                                            }
+                                                                            maxLength={
+                                                                                1000
+                                                                            }
+                                                                            className="min-h-[70px]"
+                                                                            aria-invalid={
+                                                                                notesError
+                                                                                    ? true
+                                                                                    : undefined
+                                                                            }
+                                                                            aria-describedby={
+                                                                                notesError
+                                                                                    ? `expense-${expense.key}-notes-error`
+                                                                                    : undefined
+                                                                            }
+                                                                        />
+                                                                        <InputError
+                                                                            id={`expense-${expense.key}-notes-error`}
+                                                                            message={
+                                                                                notesError
+                                                                            }
+                                                                        />
+                                                                    </div>
+                                                                </div>
+                                                            </fieldset>
+                                                        </li>
+                                                    );
+                                                },
+                                            )}
+                                        </ul>
+                                    )}
+
+                                    {form.data.expenses.length > 0 && (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={addExpense}
+                                            disabled={processing}
+                                            className="w-full border-dashed"
+                                        >
+                                            <Plus aria-hidden="true" />
+                                            Adicionar outra despesa
+                                        </Button>
+                                    )}
+                                </div>
+                            </SectionCard>
+                        )}
+
+                        {currentStep === 2 && (
+                            <div className="space-y-5">
+                                <SectionCard
+                                    title="Identificação"
+                                    description="Confira os dados do solicitante."
+                                    icon={UserRound}
+                                    action={
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => setCurrentStep(0)}
+                                            aria-label="Editar identificação"
+                                        >
+                                            Editar
+                                        </Button>
+                                    }
+                                >
+                                    <dl className="grid gap-4 text-[13px] sm:grid-cols-2">
+                                        <div>
+                                            <dt className="text-muted-foreground">
+                                                Nome do solicitante
+                                            </dt>
+                                            <dd className="mt-0.5 font-medium break-words text-foreground">
+                                                {form.data.requester_name}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-muted-foreground">
+                                                CPF
+                                            </dt>
+                                            <dd className="mt-0.5 font-medium text-foreground tabular-nums">
+                                                {form.data.cpf}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-muted-foreground">
+                                                E-mail
+                                            </dt>
+                                            <dd className="mt-0.5 font-medium break-all text-foreground">
+                                                {form.data.email}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-muted-foreground">
+                                                Departamento
+                                            </dt>
+                                            <dd className="mt-0.5 font-medium break-words text-foreground">
+                                                {form.data.department}
+                                            </dd>
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <dt className="text-muted-foreground">
+                                                Justificativa
+                                            </dt>
+                                            <dd className="mt-0.5 font-medium break-words whitespace-pre-wrap text-foreground">
+                                                {form.data.justification}
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                </SectionCard>
+
+                                <SectionCard
+                                    title="Despesas"
+                                    description={`${nonEmptyRows.length} ${nonEmptyRows.length === 1 ? 'despesa informada' : 'despesas informadas'}`}
+                                    icon={ReceiptText}
+                                    action={
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => setCurrentStep(1)}
+                                            aria-label="Editar despesas"
+                                        >
+                                            Editar
+                                        </Button>
+                                    }
+                                >
+                                    {nonEmptyRows.length === 0 ? (
+                                        <p className="text-[13px] text-muted-foreground">
+                                            Nenhuma despesa informada.
+                                        </p>
+                                    ) : (
+                                        <ul className="space-y-3">
+                                            {nonEmptyRows.map((expense) => (
+                                                <li
+                                                    key={expense.key}
+                                                    className="rounded-xl border border-border bg-background/40 p-4"
+                                                >
+                                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                                        <div className="min-w-0">
+                                                            <p className="text-sm font-semibold break-words text-foreground">
+                                                                {
+                                                                    expense.description
+                                                                }
+                                                            </p>
+                                                            <p className="mt-1 text-[12.5px] text-muted-foreground">
+                                                                {labelForOption(
+                                                                    categoryOptions,
+                                                                    expense.category,
+                                                                )}{' '}
+                                                                ·{' '}
+                                                                {formatDateBr(
+                                                                    expense.spent_on,
+                                                                )}{' '}
+                                                                · Comprovante{' '}
+                                                                {
+                                                                    expense.receipt_number
+                                                                }
+                                                            </p>
+                                                            {expense.notes && (
+                                                                <p className="mt-1 text-[12.5px] break-words text-muted-foreground">
+                                                                    Observações:{' '}
+                                                                    {
+                                                                        expense.notes
+                                                                    }
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                        <div className="text-right">
+                                                            <MoneyText
+                                                                valueCents={
+                                                                    validateExpenseRow(
+                                                                        expense,
+                                                                    )
+                                                                        .amountCents ??
+                                                                    0
+                                                                }
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </SectionCard>
+
+                                <SectionCard contentClassName="px-5 py-5 md:px-[22px]">
+                                    <div className="flex flex-wrap items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch">
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            onClick={handleBack}
+                                            className="max-sm:w-full"
+                                        >
+                                            <ArrowLeft aria-hidden="true" />
+                                            Voltar para despesas
+                                        </Button>
+                                        <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-col">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={handleSaveDraft}
+                                                disabled={processing}
+                                                aria-busy={processing}
+                                                className="max-sm:w-full"
+                                            >
+                                                {processing ? (
+                                                    <Spinner />
+                                                ) : (
+                                                    <Save aria-hidden="true" />
+                                                )}
+                                                Salvar rascunho
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="lg"
+                                                onClick={() =>
+                                                    setConfirmOpen(true)
+                                                }
+                                                disabled={processing}
+                                                aria-busy={processing}
+                                                className="max-sm:w-full"
+                                            >
+                                                {processing ? (
+                                                    <Spinner />
+                                                ) : (
+                                                    <Send aria-hidden="true" />
+                                                )}
+                                                {processing
+                                                    ? 'Enviando...'
+                                                    : 'Enviar para processamento'}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </SectionCard>
+                            </div>
+                        )}
+                    </div>
+
+                    <aside className="space-y-5 lg:sticky lg:top-24">
+                        <SectionCard
+                            title="Total solicitado"
+                            description="Atualizado conforme as despesas informadas."
+                            icon={Wallet}
+                            action={
+                                <span
+                                    className="inline-flex items-center gap-1 text-[11.5px] font-medium text-primary-soft-foreground"
+                                    aria-hidden="true"
+                                >
+                                    <CheckCircle2 className="size-3.5" />
+                                    ao vivo
+                                </span>
+                            }
+                        >
+                            <div aria-live="polite" aria-atomic="true">
+                                <MoneyText
+                                    valueCents={totalCents}
+                                    size="display"
+                                />
+                            </div>
+                            <p className="mt-2 text-[12.5px] text-muted-foreground">
+                                {nonEmptyRows.length}{' '}
+                                {nonEmptyRows.length === 1
+                                    ? 'despesa informada'
+                                    : 'despesas informadas'}
+                            </p>
+                        </SectionCard>
+
+                        <Alert variant="warning" role="note">
+                            <Info aria-hidden="true" />
+                            <AlertTitle>Análise assíncrona</AlertTitle>
+                            <AlertDescription>
+                                Despesas acima de R$ 500,00, com data posterior
+                                ao processamento ou com comprovante repetido são
+                                aceitas no envio e avaliadas durante a análise.
+                            </AlertDescription>
+                        </Alert>
+                    </aside>
+                </div>
+            </div>
+
+            <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Confirmar envio?</DialogTitle>
+                        <DialogDescription>
+                            Após o envio, os dados da solicitação não poderão
+                            ser editados. O processamento acontecerá em segundo
+                            plano e o resultado ficará disponível nos detalhes.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="rounded-xl border border-border bg-muted/60 p-4">
+                        <p className="text-[12px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+                            Total solicitado
+                        </p>
+                        <MoneyText
+                            valueCents={totalCents}
+                            size="xl"
+                            className="mt-1 block"
+                        />
+                        <p className="mt-1 text-[12.5px] text-muted-foreground">
+                            {nonEmptyRows.length}{' '}
+                            {nonEmptyRows.length === 1 ? 'despesa' : 'despesas'}{' '}
+                            em {steps[currentStep].label.toLowerCase()}
+                        </p>
+                    </div>
+
+                    <DialogFooter className="gap-2">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => setConfirmOpen(false)}
+                            disabled={processing}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={handleSubmit}
+                            disabled={processing}
+                            aria-busy={processing}
+                        >
+                            {processing ? (
+                                <Spinner />
+                            ) : (
+                                <FileCheck2 aria-hidden="true" />
+                            )}
+                            {processing ? 'Enviando...' : 'Confirmar e enviar'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </AppLayout>
+    );
+}
