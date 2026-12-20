@@ -75,7 +75,7 @@ export default function ReimbursementRequestShow({ request }: Props) {
     const hasPending =
         request.status === 'pending' || request.status === 'processing';
     const { isPolling, lastUpdatedAt } = useConditionalPolling(hasPending, {
-        only: ['request'],
+        only: ['request', 'flash'],
         intervalMs: 5000,
     });
 
@@ -93,6 +93,7 @@ export default function ReimbursementRequestShow({ request }: Props) {
             {},
             {
                 preserveScroll: true,
+                onSuccess: () => setRetryError(null),
                 onFinish: () => setRetrying(false),
                 onError: (errors) => {
                     setRetryError(

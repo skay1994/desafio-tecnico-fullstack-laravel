@@ -81,7 +81,7 @@ export default function ReimbursementRequestsIndex({
         (item) => item.status === 'pending' || item.status === 'processing',
     );
     const { isPolling, lastUpdatedAt } = useConditionalPolling(hasPending, {
-        only: ['requests'],
+        only: ['requests', 'flash'],
         intervalMs: 5000,
     });
 
