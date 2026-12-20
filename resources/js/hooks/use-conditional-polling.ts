@@ -56,11 +56,11 @@ export function useConditionalPolling(
                 return;
             }
 
-            const onlyValues = hasOnly
-                ? onlyKey === ''
-                    ? []
-                    : onlyKey.split(',')
-                : undefined;
+            let onlyValues: string[] | undefined;
+
+            if (hasOnly) {
+                onlyValues = onlyKey === '' ? [] : onlyKey.split(',');
+            }
 
             router.reload({
                 only: onlyValues,
@@ -72,6 +72,7 @@ export function useConditionalPolling(
 
         return () => {
             window.clearInterval(intervalId);
+            setLastUpdatedAt(null);
         };
     }, [active, isVisible, intervalMs, onlyKey, hasOnly]);
 

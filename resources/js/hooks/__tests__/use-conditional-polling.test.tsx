@@ -141,7 +141,7 @@ describe('useConditionalPolling', () => {
     });
 
     it('para de recarregar quando a condição ativa deixa de ser verdadeira', () => {
-        const { rerender } = renderHook(
+        const { result, rerender } = renderHook(
             ({ active }: { active: boolean }) =>
                 useConditionalPolling(active, { intervalMs: 1000 }),
             { initialProps: { active: true } },
@@ -152,13 +152,52 @@ describe('useConditionalPolling', () => {
         });
 
         expect(reloadMock).toHaveBeenCalledTimes(1);
+        expect(result.current.lastUpdatedAt).toBeInstanceOf(Date);
 
         rerender({ active: false });
+
+        expect(result.current.lastUpdatedAt).toBeNull();
 
         act(() => {
             vi.advanceTimersByTime(3000);
         });
 
         expect(reloadMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('limpa lastUpdatedAt quando a aba fica oculta e ao retomar atualiza novamente', () => {
+        const { result } = renderHook(() =>
+            useConditionalPolling(true, { intervalMs: 1000 }),
+        );
+
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+
+        expect(result.current.lastUpdatedAt).toBeInstanceOf(Date);
+
+        setDocumentHidden(true);
+
+        act(() => {
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+
+        expect(result.current.isPolling).toBe(false);
+        expect(result.current.lastUpdatedAt).toBeNull();
+
+        setDocumentHidden(false);
+
+        act(() => {
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+
+        expect(result.current.isPolling).toBe(true);
+        expect(result.current.lastUpdatedAt).toBeNull();
+
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+
+        expect(result.current.lastUpdatedAt).toBeInstanceOf(Date);
     });
 });

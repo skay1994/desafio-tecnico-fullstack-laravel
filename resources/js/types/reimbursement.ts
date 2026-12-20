@@ -131,6 +131,5 @@ export type ReimbursementFormPageProps = {
     defaults: ReimbursementFormDefaults;
     statusOptions: SelectOption[];
     categoryOptions: SelectOption[];
-    amountLimitCents: number;
     amountLimitLabel: string;
 };
