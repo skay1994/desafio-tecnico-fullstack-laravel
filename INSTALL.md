@@ -113,11 +113,13 @@ php artisan queue:work redis
 O núcleo backend já inclui o Job `ProcessReimbursementRequest`, as Actions `SaveDraft`/`SubmitRequest`/`ProcessRequest`/`RetryRequest` e a reprodução de falha técnica descrita na seção 3.5.
 
 Telas e rotas de solicitações (issue 12), autenticadas e verificadas:
+- `/login` — tela de autenticação (Fortify) com validação client-side inline acessível (campos obrigatórios, `aria-invalid`/`aria-describedby`/`InputError`, foco no primeiro campo inválido) mantendo os erros server-side; `/` (`home`) redireciona convidado para `/login` e usuário autenticado para `/dashboard` (sem página `welcome`); logout redireciona para `/login`;
+- `/dashboard` — visão geral somente das solicitações do usuário autenticado: contadores por situação, totais em centavos (`StatCard`/`MoneyText`), até 5 solicitações recentes com protocolo/valor/`StatusBadge`/link para detalhes, CTA “Nova solicitação” e `EmptyState` quando não há solicitações;
 - `/reimbursement-requests` — listagem com filtros de situação/período, paginação, tabela/cards e polling automático enquanto houver solicitações `pending`/`processing` (pausa com a aba oculta);
-- `/reimbursement-requests/create` — wizard de 3 etapas (Identificação, Despesas, Revisão) com salvamento de rascunho e envio; asterisco vermelho nos obrigatórios, campos com formato usam máscara durante a digitação (CPF `000.000.000-00`, valor `1.234,56` com prefixo visual `R$`, data `dd/mm/aaaa` com botão de calendário e conversão para `Y-m-d` no envio) e validação alinhada client/server; o limite RF04 exibido no alerta vem do backend (`amountLimitLabel`, derivado de `ExpenseAnalyzer::AMOUNT_LIMIT_CENTS`/`MoneyCast`);
-- `/reimbursement-requests/{uuid}/edit` — retomada/edição de rascunho e envio para processamento;
+- `/reimbursement-requests/create` — wizard de 3 etapas (Identificação, Despesas, Revisão) com salvamento automático ao clicar em “Avançar”/“Revisar” após a validação client-side da etapa (rascunho criado/atualizado sem duplicar), salvamento manual de rascunho e envio; asterisco vermelho nos obrigatórios, campos com formato usam máscara durante a digitação (CPF `000.000.000-00`, valor `1.234,56` com prefixo visual `R$`, data `dd/mm/aaaa` com botão de calendário e conversão para `Y-m-d` no envio) e validação alinhada client/server; o limite RF04 exibido no alerta vem do backend (`amountLimitLabel`, derivado de `ExpenseAnalyzer::AMOUNT_LIMIT_CENTS`/`MoneyCast`);
+- `/reimbursement-requests/{uuid}/edit` — retomada/edição de rascunho e envio para processamento; a etapa atual é preservada na query string `?step=1|2|3` (prop Inertia `step` resolvida pelo controller, com fallback para 1), mantida no redirect de `store`/`update` e ao recarregar/retomar o rascunho;
 - `/reimbursement-requests/{uuid}` — detalhes com totais/contagens, despesas aprovadas/reprovadas com motivos, histórico de tentativas e ação “Reprocessar” para solicitações `failed` do dono;
-- item “Solicitações” na sidebar e CTA no painel. O acesso a solicitações de outro usuário retorna 403 e UUID inexistente retorna 404.
+- item “Solicitações” na sidebar e CTA no painel; links “Repositório”/“Documentação” da sidebar/header apontam para o repositório do projeto e seu README. O acesso a solicitações de outro usuário retorna 403 e UUID inexistente retorna 404.
 
 ### 2.5. Testes e portões no modo lerd
 
@@ -206,7 +208,7 @@ Com `APP_ENV=local`, o painel fica disponível em `http://localhost/horizon` (ou
 
 ### 3.5. Reprodução de falha técnica e reprocessamento (RF07)
 
-O `config/reimbursement.php` define `simulate_failure` via `REIMBURSEMENT_SIMULATE_FAILURE` (default `false`), `job_tries` (default `3`) e `job_backoff` (default `[5, 15]` segundos). Os testes sobrescrevem esses valores com `config([...])` antes do dispatch (por exemplo, backoff `[0, 0]` e `job_tries` `3`).
+O `config/reimbursement.php` define `simulate_failure` via `REIMBURSEMENT_SIMULATE_FAILURE` (default `false`), `job_tries` (default `3`) e `job_backoff` (default `[5, 15]` segundos). Os testes sobrescrevem esses valores com `config([...])` antes do dispatch (por exemplo, backoff `[0, 0]` e `job_tries` `3`). A simulação só é honrada fora de produção: `ProcessRequest` verifica `! app()->isProduction()` antes de lançar a falha, então `REIMBURSEMENT_SIMULATE_FAILURE=true` em produção não derruba o processamento (há teste cobrindo o guard).
 
 Com o worker rodando (`php artisan horizon` ou `php artisan queue:work redis` no lerd; `./vendor/bin/sail artisan queue:work redis` ou o serviço `horizon` no Sail), um envio/retry executa o Job em background:
 
@@ -257,22 +259,22 @@ Os testes usam o banco PostgreSQL `testing` configurado em `phpunit.xml` (`DB_CO
 | `CACHE_STORE` | `redis` | Cache em Redis |
 | `QUEUE_CONNECTION` | `redis` | Fila em Redis; driver `sync` não é usado no fluxo de processamento (testes de job usam `database`) |
 | `REDIS_CLIENT` / `REDIS_HOST` / `REDIS_PORT` | `phpredis` / `redis` / `6379` | No lerd local: `REDIS_HOST=lerd-redis` |
-| `REIMBURSEMENT_SIMULATE_FAILURE` | `false` | Simulação de falha técnica lida por `config/reimbursement.php` (usar em ambiente local/testes; ver seção 3.5) |
+| `REIMBURSEMENT_SIMULATE_FAILURE` | `false` | Simulação de falha técnica lida por `config/reimbursement.php` (usar em ambiente local/testes; ignorada em produção por `ProcessRequest`; ver seção 3.5) |
 | `APP_PORT` / `FORWARD_DB_PORT` / `FORWARD_REDIS_PORT` | `80` / `5432` / `6379` | Portas publicadas no `compose.yaml` |
 
 Nunca commite `.env`, `.lerd.local.yaml`, `vendor/`, `node_modules/`, `public/build/` ou segredos reais.
 
 ## 5. Frontend, bundle e `types:check`
 
-- O resolver do Inertia usa `import.meta.glob('./pages/**/*.tsx')` (sem `eager`), gerando um chunk separado por página. O build validado gerou chunks de página incluindo `welcome`, `login`, `register`, `dashboard`, `settings/profile`, `settings/security`, `reimbursement-requests/{index,form,show}`.
+- O resolver do Inertia usa `import.meta.glob('./pages/**/*.tsx')` (sem `eager`), gerando um chunk separado por página. O build validado gerou chunks de página incluindo `login`, `register`, `dashboard`, `settings/profile`, `settings/security`, `reimbursement-requests/{index,form,show}`; a página `welcome` do starter kit foi removida (`/` redireciona convidado para `/login` e autenticado para `/dashboard`).
 - `vite.config.ts` separa o vendor em `react-vendor` (React/ReactDOM/scheduler) e `inertia-vendor` (`@inertiajs/*`) via `build.rollupOptions.output.manualChunks`, sem aumentar `chunkSizeWarningLimit`.
-- Tamanhos reais do build validado (Vite 7.3.8, após a issue 12):
-  - entrada da aplicação `app-*.js`: **102,41 kB** (gzip 35,27 kB);
+- Tamanhos reais do build validado (Vite 7.3.8, sem a página `welcome`):
+  - entrada da aplicação `app-*.js`: **102,37 kB** (gzip 35,27 kB);
   - `react-vendor-*.js`: **223,18 kB** (gzip 69,55 kB);
   - `inertia-vendor-*.js`: **232,04 kB** (gzip 78,66 kB);
-  - `app-*.css`: **100,55 kB** (gzip 17,48 kB);
-  - páginas de reembolso sob demanda: `form-*.js` **32,12 kB** (gzip 10,24 kB), `show-*.js` **21,88 kB** (gzip 7,51 kB) e `reimbursement-requests-*.js` **14,01 kB** (gzip 4,80 kB);
-  - nenhum chunk individual ultrapassa 500 kB e o aviso de tamanho do Vite não aparece. O total inicial em JS (app + vendors) é ~557 kB minificados (~183 kB gzip), dividido em três chunks.
+  - `app-*.css`: **95,10 kB** (gzip 16,38 kB);
+  - páginas sob demanda: `dashboard-*.js` **7,25 kB** (gzip 2,34 kB), `login-*.js` **10,71 kB** (gzip 4,56 kB), `form-*.js` **36,92 kB** (gzip 11,89 kB), `show-*.js` **20,00 kB** (gzip 6,99 kB) e `reimbursement-requests-*.js` **13,58 kB** (gzip 4,66 kB);
+  - nenhum chunk individual ultrapassa 500 kB e o aviso de tamanho do Vite não aparece. O total inicial em JS (app + vendors) é ~558 kB minificados (~183 kB gzip), dividido em três chunks.
 - `npm run build:ssr` compila também o entry SSR (`bootstrap/ssr/ssr.js` + assets) sem erro.
 - Antes do `manualChunks`, a entrada `app-*.js` tinha 558,17 kB e o Vite emitia o aviso de chunk > 500 kB.
 - `npm run types:check` (`tsc --noEmit`) requer o build prévio para que os arquivos tipados do Wayfinder existam.
@@ -292,16 +294,18 @@ Nunca commite `.env`, `.lerd.local.yaml`, `vendor/`, `node_modules/`, `public/bu
   - `SubmitRequestTest.php`: transição `draft`→`pending`, protocolo único, UPDATE condicional, `afterCommit`, envio duplicado e autorização;
   - `ProcessingJobTest.php` e `RetryRequestTest.php`: Job com fila real (`QUEUE_CONNECTION=database` + `queue:work database --once`), exemplo de totais do README, motivos RF04, idempotência, `processing` órfão, falha simulada/retries/backoff/`failed()`/`Log::error`, `failed()` preservando `processed` e fluxo `failed → RetryRequest → worker → processed`.
 - Testes do fluxo HTTP/Inertia (issue 12):
-  - `HttpFlowTest.php`: convidado (rotas `auth`), listagem isolada por usuário com ordenação estável/filtros/período/combinações/query string/paginação/props sem `id`, create/edit e defaults/rascunho (`amountLimitLabel`), store/update/submit com erros pt-BR e flashes, negações IDOR/não-rascunho sem alterar dados, aceite de despesas RF04 no submit, show completo/motivos/tentativas/erro sanitizado/404, retry dono+failed/negações/duplicidade, dispatch com `Queue::fake()`/`Queue::assertPushed` e fluxo HTTP real com fila `database` + worker (`submit → processed → failed → retry → processed`);
-  - Vitest: `resources/js/lib/__tests__/reimbursement.test.ts`, `resources/js/hooks/__tests__/use-conditional-polling.test.tsx` e `resources/js/components/__tests__/flash-message.test.tsx` (além da suíte existente).
+  - `HttpFlowTest.php`: convidado (rotas `auth`), listagem isolada por usuário com ordenação estável/filtros/período/combinações/query string/paginação/props sem `id`, create/edit e defaults/rascunho (`amountLimitLabel` e prop `step`), `?step` inválido com fallback para 1, store/update/submit com erros pt-BR e flashes (incluindo `step` opcional 1..3 preservado no redirect), negações IDOR/não-rascunho sem alterar dados, aceite de despesas RF04 no submit, show completo/motivos/tentativas/erro sanitizado/404, retry dono+failed/negações/duplicidade, dispatch com `Queue::fake()`/`Queue::assertPushed` e fluxo HTTP real com fila `database` + worker (`submit → processed → failed → retry → processed`);
+  - `DashboardTest.php`: visão vazia, contadores por situação/totais somente do usuário autenticado, props seguras sem `id`/CPF e ausência de N+1;
+  - `ExampleTest.php`/`AuthenticationTest.php`/`AppearanceTest.php`: `/` redireciona convidado para `/login` e autenticado para `/dashboard`; aparência (tema escuro/claro/sistema) validada no HTML de `/login`; logout redireciona para `/login`;
+  - Vitest: `resources/js/lib/__tests__/reimbursement.test.ts`, `resources/js/lib/__tests__/auth.test.ts` (`validateLogin`), `resources/js/hooks/__tests__/use-conditional-polling.test.tsx` e `resources/js/components/__tests__/flash-message.test.tsx` (além da suíte existente).
 - Testes E2E (issue 14), em `tests/Browser/` (somente Chromium, `RefreshDatabase` no PostgreSQL `testing`, determinísticos e sem sleeps arbitrários):
-  - `AuthAndAccessTest.php`: login pt-BR/tema escuro, validação de credenciais, login `demo@example.com`/`password`, logout, dashboard e isolamento entre `demo` e `outro@example.com`;
-  - `WizardTest.php`: asteriscos/obrigatórios, máscaras de CPF (`000.000.000-00`), valor (`1.234,56`) e data (`dd/mm/aaaa` com seletor), total ao vivo, revisão, salvar rascunho, retomar após recarregar e enviar para processamento;
+  - `AuthAndAccessTest.php`: login pt-BR/tema escuro com validação inline acessível, validação de credenciais no servidor, login `demo@example.com`/`password`, dashboard com resumo/últimas solicitações, logout redirecionando para `/login`, `/` redirecionando convidado para `/login` e autenticado para `/dashboard`, e isolamento entre `demo` e `outro@example.com`;
+  - `WizardTest.php`: asteriscos/obrigatórios, máscaras de CPF (`000.000.000-00`), valor (`1.234,56`) e data (`dd/mm/aaaa` com seletor), total ao vivo, salvamento automático ao avançar/Revisar (`?step=2`/`?step=3`, rascunho único), salvar rascunho manual, retomar na etapa via recarga com `?step=3`, revisão e envio para processamento;
   - `ListFiltersPollingTest.php`: filtros por situação/período, limpar filtros, estado vazio, paginação e `PollingIndicator` com atualização parcial (`router.reload`) sem recarregar a página inteira;
   - `DetailsAndRetryTest.php`: solicitação processada com totais/resultados/motivos, solicitação em falha com histórico sanitizado de tentativas, diálogo e ação “Reprocessar” (`failed → pending`) e bloqueio 403 de outro usuário;
   - `ErrorsAndResponsiveTest.php`: 404 no design system (pt-BR, dark, skip link “Pular para o conteúdo principal”) e navegação mobile 375 px com sidebar sheet sem overflow horizontal.
-  - Estado validado: **5 testes E2E / 198 asserções** em Chromium; `composer test:e2e` (após `npm run build`).
-- Total validado no estado atual: **435 testes / 2175 asserções** Pest em PostgreSQL (`Unit`+`Feature`, sem Browser) e **163 testes Vitest** verdes, além dos 5 fluxos E2E.
+  - Estado validado: **5 testes E2E / 228 asserções** em Chromium; `composer test:e2e` (após `npm run build`).
+- Total validado no estado atual: **444 testes / 2368 asserções** Pest em PostgreSQL (`Unit`+`Feature`, sem Browser) e **177 testes Vitest** verdes, além dos 5 fluxos E2E.
 - `tests/TestCase.php` aplica `$this->withoutVite()` no `setUp()`, então `php artisan test` não depende de `public/build` existir. `tests/BrowserTestCase.php` (usado só em `tests/Browser/`) não chama `withoutVite()` e configura `queue.default=database` e `inertia.ssr.enabled=false`, pois o E2E precisa dos assets reais compostos pelo Vite e valida o estado `pending` sem worker externo.
 - `tests/Pest.php` configura o Pest Browser com `inChrome()`, `inDarkMode()` e timeout de 15 s, sem modo headed por padrão; o Playwright está fixado em `1.59.1` no `package.json`/`package-lock.json`.
 - Formatação PHP: `vendor/bin/pint --test` (preset `laravel`).
@@ -350,5 +354,5 @@ A execução real no GitHub Actions depende de fazer push; nesta execução o wo
 - **Regras de negócio e fluxo de reembolsos (RF01–RF07):** implementadas — camada de dados (issue 03), regras puras `Cpf`/`Money`/`ExpenseAnalyzer`, Policy/localização (issues 05/07), núcleo backend (issue 10: `config/reimbursement.php`, Form Requests, Actions e Job) e fluxo HTTP/Inertia completo (issue 12: rotas/controller, wizard 3 etapas, listagem com filtros/paginação/polling, detalhes/reprocessar e navegação “Solicitações”).
 - **Reprodução de falha técnica e reprocessamento (RF07):** implementada no núcleo backend — passos em 3.5 (`REIMBURSEMENT_SIMULATE_FAILURE=true/false`, `job_tries=3`, `job_backoff=[5,15]`, `failed()`, `RetryRequest` e testes com worker real); o seed de demonstração contém uma solicitação em falha com 3 tentativas registradas e a tela de detalhes oferece a ação “Reprocessar”.
 - **Credenciais de demonstração e seeders fictícios:** implementados na issue 03 — `demo@example.com` / `password` e `outro@example.com` / `password`, criados por `DemoUserSeeder` + `ReimbursementRequestSeeder` de forma idempotente (`php artisan migrate:fresh --seed`).
-- **Testes E2E e validação manual (issue 14):** suíte Pest Browser/Playwright Chromium em `tests/Browser/` (5 fluxos, 198 asserções), script `composer test:e2e`, CI com instalação do Chromium e passo E2E, e validação manual via MCP `browse` em Docker Compose/Redis/Horizon (fluxo `submit → pending → processed` com polling, falha simulada `REIMBURSEMENT_SIMULATE_FAILURE=true → tentativas/backoff/failed → retry com simulação desligada → processed`, isolamento demo/outro, listagem/filtros/detalhes/403/404/mobile). Evidências locais (ignoradas pelo Git) em `.design/e2e-validation-report.md` e `.design/e2e-validation/`.
+- **Testes E2E e validação manual (issue 14):** suíte Pest Browser/Playwright Chromium em `tests/Browser/` (5 fluxos, 228 asserções), script `composer test:e2e`, CI com instalação do Chromium e passo E2E, e validação manual via MCP `browse` em Docker Compose/Redis/Horizon (fluxo `submit → pending → processed` com polling, falha simulada `REIMBURSEMENT_SIMULATE_FAILURE=true → tentativas/backoff/failed → retry com simulação desligada → processed`, isolamento demo/outro, listagem/filtros/detalhes/403/404/mobile). Evidências locais (ignoradas pelo Git) em `.design/e2e-validation-report.md` e `.design/e2e-validation/`.
 - **Limitações conhecidas:** o workflow de CI ainda não foi executado no GitHub (sem push nesta etapa; validado localmente com os mesmos comandos); `compose.yaml` foi validado com os containers locais ativos. O Playwright está fixado em `1.59.1` porque versões mais novas (ex.: `1.66.1`) encerram o `run-server` quando o Symfony Process fecha o `stdin`; revisar o pin ao atualizar o `pest-plugin-browser`. A suíte E2E usa fila `database` e não sobe worker no navegador (o processamento assíncrono real é validado em testes de Feature com worker real e na validação manual com Horizon).
