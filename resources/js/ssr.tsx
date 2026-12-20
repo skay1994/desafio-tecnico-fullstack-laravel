@@ -3,11 +3,14 @@ import createServer from '@inertiajs/react/server';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import ReactDOMServer from 'react-dom/server';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { setServerAppearance } from '@/hooks/use-appearance';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
-createServer((page) =>
-    createInertiaApp({
+createServer((page) => {
+    setServerAppearance((page.props as { appearance?: unknown }).appearance);
+
+    return createInertiaApp({
         page,
         render: ReactDOMServer.renderToString,
         title: (title) => (title ? `${title} - ${appName}` : appName),
@@ -23,5 +26,5 @@ createServer((page) =>
                 </TooltipProvider>
             );
         },
-    }),
-);
+    });
+});

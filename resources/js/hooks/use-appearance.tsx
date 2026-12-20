@@ -24,10 +24,11 @@ const prefersDark = (): boolean => {
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
 };
 
-const parseAppearance = (
-    value: string | null | undefined,
-): Appearance | null => {
-    if (value && APPEARANCE_VALUES.includes(value as Appearance)) {
+const parseAppearance = (value: unknown): Appearance | null => {
+    if (
+        typeof value === 'string' &&
+        APPEARANCE_VALUES.includes(value as Appearance)
+    ) {
         return value as Appearance;
     }
 
@@ -126,9 +127,15 @@ const createSnapshot = (appearance: Appearance): AppearanceSnapshot => ({
     resolvedAppearance: isDarkMode(appearance) ? 'dark' : 'light',
 });
 
-const SERVER_SNAPSHOT: AppearanceSnapshot = createSnapshot(DEFAULT_APPEARANCE);
+let serverSnapshot: AppearanceSnapshot = createSnapshot(DEFAULT_APPEARANCE);
 
 let currentSnapshot: AppearanceSnapshot = createSnapshot(currentAppearance);
+
+export function setServerAppearance(value: unknown): void {
+    serverSnapshot = createSnapshot(
+        parseAppearance(value) ?? DEFAULT_APPEARANCE,
+    );
+}
 
 const subscribe = (callback: () => void) => {
     listeners.add(callback);
@@ -147,6 +154,10 @@ const mediaQuery = (): MediaQueryList | null => {
 };
 
 const handleSystemThemeChange = (): void => {
+    if (currentAppearance !== 'system') {
+        return;
+    }
+
     applyTheme(currentAppearance);
     currentSnapshot = createSnapshot(currentAppearance);
     notify();
@@ -206,7 +217,7 @@ export function useAppearance(): UseAppearanceReturn {
     const { appearance, resolvedAppearance } = useSyncExternalStore(
         subscribe,
         () => currentSnapshot,
-        () => SERVER_SNAPSHOT,
+        () => serverSnapshot,
     );
 
     const updateAppearance = (mode: Appearance): void => {

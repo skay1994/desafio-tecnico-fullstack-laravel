@@ -22,18 +22,37 @@ test('supported error statuses render the app error page', function (int $status
 })->with([403, 419, 500, 503]);
 
 test('validation errors are not intercepted by the error page', function () {
-    Route::get('/test-error-422', fn () => response()->json([
-        'message' => 'Dados inválidos.',
-        'errors' => ['email' => ['Informe um e-mail válido.']],
-    ], 422));
+    Route::get('/test-error-422', fn () => validator([], [
+        'email' => ['required'],
+    ])->validate());
+
+    $this->getJson('/test-error-422')
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('email');
+});
+
+test('inertia validation errors redirect with session errors without error page', function () {
+    Route::get('/test-error-422', fn () => validator([], [
+        'email' => ['required'],
+    ])->validate());
 
     $this->withHeader('X-Inertia', 'true')
         ->get('/test-error-422')
-        ->assertStatus(422)
-        ->assertJson([
-            'message' => 'Dados inválidos.',
-            'errors' => ['email' => ['Informe um e-mail válido.']],
-        ]);
+        ->assertStatus(302)
+        ->assertSessionHasErrors('email');
+});
+
+test('inertia json requests still render the error page for supported statuses', function () {
+    Route::get('/test-error-404', fn () => abort(404));
+
+    $this->withHeaders([
+        'X-Inertia' => 'true',
+        'Accept' => 'application/json',
+    ])
+        ->get('/test-error-404')
+        ->assertNotFound()
+        ->assertJsonPath('component', 'error')
+        ->assertJsonPath('props.status', 404);
 });
 
 test('json requests keep the default json error response', function () {

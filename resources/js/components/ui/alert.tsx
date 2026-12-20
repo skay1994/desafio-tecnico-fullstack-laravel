@@ -29,10 +29,15 @@ function Alert({
     variant,
     ...props
 }: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
+    const role =
+        variant === 'info' || variant === 'success' || variant === 'warning'
+            ? 'status'
+            : 'alert';
+
     return (
         <div
             data-slot="alert"
-            role="alert"
+            role={role}
             className={cn(alertVariants({ variant }), className)}
             {...props}
         />

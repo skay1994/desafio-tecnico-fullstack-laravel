@@ -236,6 +236,7 @@
 }
 
 @utility auth-brand-panel {
+    background-color: var(--sidebar);
     background: radial-gradient(
         110% 90% at 0% 0%,
         color-mix(in oklab, var(--sidebar) 86%, white) 0%,

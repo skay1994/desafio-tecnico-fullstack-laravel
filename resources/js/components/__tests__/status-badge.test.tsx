@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ExpenseVerdictBadge, StatusBadge } from '@/components/status-badge';
-import type { RequestStatus } from '@/components/status-badge';
+import type { ExpenseVerdict, RequestStatus } from '@/components/status-badge';
 
 describe('StatusBadge', () => {
     it.each([
@@ -54,6 +54,18 @@ describe('StatusBadge', () => {
             badge.querySelector('span[aria-hidden="true"]'),
         ).toBeInTheDocument();
     });
+
+    it('usa fallback draft sem quebrar para status inesperado em runtime', () => {
+        render(<StatusBadge status={'unexpected' as RequestStatus} />);
+
+        const badge = screen.getByText('Rascunho');
+
+        expect(badge).toHaveAttribute('data-status', 'unexpected');
+        expect(badge).toHaveClass('bg-muted');
+        expect(
+            badge.querySelector('span[aria-hidden="true"]'),
+        ).toBeInTheDocument();
+    });
 });
 
 describe('ExpenseVerdictBadge', () => {
@@ -83,6 +95,19 @@ describe('ExpenseVerdictBadge', () => {
         expect(screen.getByText('Acima do limite')).toHaveAttribute(
             'data-result',
             'rejected',
+        );
+    });
+
+    it('usa fallback rejected sem quebrar para resultado inesperado em runtime', () => {
+        render(<ExpenseVerdictBadge result={'unexpected' as ExpenseVerdict} />);
+
+        const badge = screen.getByText('Reprovada');
+
+        expect(badge).toHaveAttribute('data-result', 'unexpected');
+        expect(badge).toHaveClass('bg-destructive-soft');
+        expect(badge.querySelector('svg')).toHaveAttribute(
+            'aria-hidden',
+            'true',
         );
     });
 

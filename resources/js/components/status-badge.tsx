@@ -56,7 +56,7 @@ export function StatusBadge({
     className,
     ...props
 }: StatusBadgeProps) {
-    const config = statusConfig[status];
+    const config = statusConfig[status] ?? statusConfig.draft;
 
     return (
         <span
@@ -117,7 +117,7 @@ export function ExpenseVerdictBadge({
     className,
     ...props
 }: ExpenseVerdictBadgeProps) {
-    const config = verdictConfig[result];
+    const config = verdictConfig[result] ?? verdictConfig.rejected;
     const Icon = config.icon;
 
     return (

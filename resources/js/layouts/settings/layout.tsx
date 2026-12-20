@@ -59,7 +59,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                                     variant="ghost"
                                     asChild
                                     className={cn(
-                                        'h-10 w-auto justify-start rounded-[10px] px-3 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground max-sm:flex-1 lg:w-full',
+                                        'h-10 w-auto justify-start rounded-[10px] px-3 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground max-sm:h-11 max-sm:flex-1 lg:w-full',
                                         isActive &&
                                             'bg-primary-soft font-semibold text-primary-soft-foreground hover:bg-primary-soft hover:text-primary-soft-foreground',
                                     )}

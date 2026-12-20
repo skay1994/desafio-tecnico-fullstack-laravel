@@ -64,20 +64,38 @@ describe('primitivas visuais', () => {
         expect(screen.getByLabelText('Valor')).toBeDisabled();
     });
 
-    it('Alert expõe role alert e composição de título e descrição', () => {
-        render(
+    it('Alert usa role status em variantes passivas e alert em default/destructive', () => {
+        const { rerender } = render(
             <Alert variant="success">
                 <AlertTitle>Reembolso processado</AlertTitle>
                 <AlertDescription>Os valores foram aprovados.</AlertDescription>
             </Alert>,
         );
 
-        const alert = screen.getByRole('alert');
+        const statusAlert = screen.getByRole('status');
 
-        expect(alert).toHaveClass('bg-success-soft');
+        expect(statusAlert).toHaveClass('bg-success-soft');
         expect(screen.getByText('Reembolso processado')).toBeInTheDocument();
         expect(
             screen.getByText('Os valores foram aprovados.'),
         ).toBeInTheDocument();
+
+        rerender(
+            <Alert variant="destructive">
+                <AlertTitle>Erro</AlertTitle>
+                <AlertDescription>Não foi possível concluir.</AlertDescription>
+            </Alert>,
+        );
+
+        expect(screen.getByRole('alert')).toHaveClass('bg-destructive-soft');
+
+        rerender(
+            <Alert>
+                <AlertTitle>Aviso padrão</AlertTitle>
+            </Alert>,
+        );
+
+        expect(screen.getByRole('alert')).toHaveClass('bg-card');
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 });

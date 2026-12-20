@@ -33,7 +33,7 @@ export default function AuthSplitLayout({
 }: AuthLayoutProps) {
     return (
         <div className="min-h-svh bg-background lg:grid lg:grid-cols-[46%_54%]">
-            <aside className="relative hidden overflow-hidden px-[46px] pt-[38px] pb-[34px] text-sidebar-foreground auth-brand-panel lg:flex lg:flex-col">
+            <aside className="relative hidden overflow-hidden auth-brand-panel px-[46px] pt-[38px] pb-[34px] text-sidebar-foreground lg:flex lg:flex-col">
                 <ReceiptCheckIcon
                     strokeWidth={0.7}
                     className="pointer-events-none absolute -right-16 -bottom-[70px] size-[360px] rotate-[-7deg] text-sidebar-primary opacity-[0.16]"
@@ -98,7 +98,7 @@ export default function AuthSplitLayout({
             </aside>
 
             <div className="flex min-h-svh flex-col bg-background">
-                <div className="relative overflow-hidden px-5 pt-5 pb-7 text-sidebar-foreground auth-brand-panel lg:hidden">
+                <div className="relative overflow-hidden auth-brand-panel px-5 pt-5 pb-7 text-sidebar-foreground lg:hidden">
                     <ReceiptCheckIcon
                         strokeWidth={0.7}
                         className="pointer-events-none absolute -right-[70px] -bottom-[70px] size-[200px] rotate-[-7deg] text-sidebar-primary opacity-[0.16]"

@@ -22,6 +22,7 @@ class HandleAppearance
             $appearance = 'dark';
         }
 
+        $request->attributes->set('appearance', $appearance);
         View::share('appearance', $appearance);
 
         return $next($request);

@@ -35,7 +35,7 @@ export function StepIndicator({
                 className={cn('flex flex-col gap-2', className)}
             >
                 <div className="flex items-center gap-1.5" aria-hidden="true">
-                    {steps.map((step, index) => {
+                    {steps.map((_, index) => {
                         const stepNumber = index + 1;
                         const isCurrent = stepNumber === safeCurrent;
                         let barClassName = 'bg-border';
