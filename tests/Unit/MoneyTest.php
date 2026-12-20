@@ -53,6 +53,7 @@ test('regra Money rejeita valores inválidos com mensagem pt-BR', function (mixe
     'acima do limite' => ['1.000.000.000,01', 'O campo valor não pode ultrapassar R$ 1.000.000.000,00.'],
     'muito acima do limite' => ['2.000.000.000,00', 'O campo valor não pode ultrapassar R$ 1.000.000.000,00.'],
     'acima do bigint' => ['92.233.720.368.547.758,08', 'O campo valor não pode ultrapassar R$ 1.000.000.000,00.'],
+    'texto contendo frase de limite' => ['excede o limite permitido', 'O campo valor deve estar no formato 1.234,56.'],
 ]);
 
 test('limite máximo da regra Money é R$ 1.000.000.000,00 em centavos inteiros', function () {

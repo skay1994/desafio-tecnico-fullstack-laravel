@@ -299,9 +299,9 @@ Esta issue entrega as regras puras de validação e análise de despesas (RF04),
 - A validação usa **somente a regra oficial da biblioteca** `LaravelLegends\PtBrValidator\Rules\Cpf`, via string `'cpf'` ou instância `new Cpf`. Não existe `App\Rules\Cpf` nem reimplementação do cálculo de dígitos verificadores.
 - A regra oficial remove caracteres não numéricos (`preg_replace('/\D/', '', ...)`) antes de calcular os dígitos, então aceita `529.982.247-25` e `52998224725`. Para impedir letras/símbolos extras (ex.: `52998224725abc`) e tipos não-string, o ponto de uso deve combinar formato estrito + regra da biblioteca:
   ```php
-  ['bail', 'required', 'string', 'regex:/^(\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11})$/', 'cpf']
+  ['bail', 'required', 'string', 'regex:/^(\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11})$/D', 'cpf']
   ```
-  O `bail` interrompe antes da regra da biblioteca quando `string`/`regex` falham, evitando que valores como array cheguem ao `preg_replace` interno da biblioteca. Espaços nas bordas **não** são aceitos pelo formato estrito; se o formulário permitir espaços, normalizar (`trim`) antes de validar.
+  O `bail` interrompe antes da regra da biblioteca quando `string`/`regex` falham, evitando que valores como array cheguem ao `preg_replace` interno da biblioteca. O modificador `D` da regex garante que uma quebra de linha final (`\n`) não seja aceita pela âncora `$` (que, sem `D`/`\z`, casa antes de um newline final). Espaços nas bordas **não** são aceitos pelo formato estrito; se o formulário permitir espaços, normalizar (`trim`) antes de validar.
 - Mensagem padrão da biblioteca preservada em pt-BR: `O campo :attribute não é um CPF válido.`
 - Persistência: o banco continua guardando somente os 11 dígitos (`cpf ~ '^[0-9]{11}$'`), snapshot da solicitação; máscara é apenas de entrada/exibição no ponto de uso. CPFs em testes são fictícios e numericamente válidos.
 

@@ -43,7 +43,7 @@ class Money implements ValidationRule
         try {
             $cents = MoneyCast::parse($value);
         } catch (InvalidArgumentException $exception) {
-            if (str_contains($exception->getMessage(), 'excede o limite permitido')) {
+            if (str_starts_with($exception->getMessage(), 'Valor monetário excede o limite permitido')) {
                 $fail('O campo :attribute não pode ultrapassar R$ '.self::MAX_FORMATTED.'.');
 
                 return;

@@ -10,7 +10,7 @@ function strictCpfValidationRules(): array
         'bail',
         'required',
         'string',
-        'regex:/^(\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11})$/',
+        'regex:/^(\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11})$/D',
         'cpf',
     ];
 }
@@ -94,6 +94,8 @@ test('formato estrito combinado rejeita letras, símbolos, espaços, tipo invál
     'letras após dígitos' => ['52998224725abc'],
     'símbolo após máscara' => ['529.982.247-25!'],
     'espaços nas bordas' => [' 529.982.247-25 '],
+    'quebra de linha final' => ["529.982.247-25\n"],
+    'quebra de linha final sem máscara' => ["52998224725\n"],
     'separador inválido' => ['529.982.247/25'],
     'tamanho inválido' => ['123'],
     'sequência repetida' => ['111.111.111-11'],
