@@ -318,6 +318,69 @@ test('simulação de falha é ignorada em produção mesmo com a configuração 
         ->and(DB::table('failed_jobs')->count())->toBe(0);
 });
 
+test('failed() marca solicitação failed e encerra tentativa running preservando histórico', function (string $state) {
+    Log::spy();
+
+    $user = User::factory()->create();
+    $request = ReimbursementRequest::factory()->forUser($user)->{$state}()->create([
+        'total_requested_cents' => 15000,
+    ]);
+
+    $succeeded = $request->processingAttempts()->create([
+        'attempt' => 1,
+        'status' => 'succeeded',
+        'started_at' => now()->subMinutes(10),
+        'finished_at' => now()->subMinutes(9),
+        'error' => null,
+    ]);
+    $failed = $request->processingAttempts()->create([
+        'attempt' => 2,
+        'status' => 'failed',
+        'started_at' => now()->subMinutes(8),
+        'finished_at' => now()->subMinutes(7),
+        'error' => 'Erro anterior',
+    ]);
+    $running = $request->processingAttempts()->create([
+        'attempt' => 3,
+        'status' => 'running',
+        'started_at' => now()->subMinute(),
+        'finished_at' => null,
+        'error' => null,
+    ]);
+
+    $message = 'Falha técnica definitiva '.str_repeat('x', 6000);
+    (new ProcessReimbursementRequest($request->uuid))->failed(new RuntimeException($message));
+
+    $fresh = $request->fresh()->load('processingAttempts');
+    $freshSucceeded = $fresh->processingAttempts->firstWhere('uuid', $succeeded->uuid);
+    $freshFailed = $fresh->processingAttempts->firstWhere('uuid', $failed->uuid);
+    $freshRunning = $fresh->processingAttempts->firstWhere('uuid', $running->uuid);
+
+    expect($fresh->status)->toBe(RequestStatus::Failed)
+        ->and($fresh->processingAttempts)->toHaveCount(3)
+        ->and($freshRunning->status)->toBe(AttemptStatus::Failed)
+        ->and($freshRunning->finished_at)->not->toBeNull()
+        ->and($freshRunning->updated_at->equalTo($freshRunning->finished_at))->toBeTrue()
+        ->and($freshRunning->error)->toContain('Falha técnica definitiva')
+        ->and(mb_strlen((string) $freshRunning->error))->toBe(5000)
+        ->and($freshSucceeded->status)->toBe(AttemptStatus::Succeeded)
+        ->and($freshSucceeded->finished_at)->not->toBeNull()
+        ->and($freshSucceeded->error)->toBeNull()
+        ->and($freshFailed->status)->toBe(AttemptStatus::Failed)
+        ->and($freshFailed->error)->toBe('Erro anterior');
+
+    Log::shouldHaveReceived('error')->withArgs(function (string $message, array $context = []) use ($request, $state) {
+        return str_contains($message, 'Falha técnica definitiva')
+            && ($context['request_uuid'] ?? null) === $request->uuid
+            && ($context['previous_status'] ?? null) === $state
+            && ($context['updated_to_failed'] ?? null) === true
+            && str_contains((string) ($context['error'] ?? ''), 'Falha técnica definitiva');
+    })->once();
+})->with([
+    'pendente' => ['pending'],
+    'processando' => ['processing'],
+]);
+
 test('failed() nunca sobrescreve solicitação já processada e preserva o histórico', function () {
     Log::spy();
 
