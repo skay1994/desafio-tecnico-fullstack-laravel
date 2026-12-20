@@ -38,7 +38,9 @@ export function NavFooter({
                                         {item.icon && (
                                             <item.icon aria-hidden="true" />
                                         )}
-                                        <span>{item.title}</span>
+                                        <span className="group-data-[collapsible=icon]:hidden">
+                                            {item.title}
+                                        </span>
                                     </a>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>

@@ -116,6 +116,19 @@ const applyTheme = (appearance: Appearance): void => {
 
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+
+    const meta = document.querySelector<HTMLMetaElement>(
+        'meta[name="color-scheme"]',
+    );
+
+    if (meta) {
+        meta.content =
+            appearance === 'light'
+                ? 'light'
+                : appearance === 'dark'
+                  ? 'dark'
+                  : 'light dark';
+    }
 };
 
 type AppearanceSnapshot = {

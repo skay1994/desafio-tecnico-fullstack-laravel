@@ -32,7 +32,7 @@ export function NavUser() {
                         >
                             <UserInfo user={auth.user} />
                             <ChevronsUpDown
-                                className="ml-auto size-4 shrink-0 text-sidebar-muted"
+                                className="ml-auto size-4 shrink-0 text-sidebar-muted group-data-[collapsible=icon]:hidden"
                                 aria-hidden="true"
                             />
                         </SidebarMenuButton>

@@ -237,6 +237,43 @@ describe('useAppearance', () => {
         expect(window.localStorage.getItem('appearance')).toBe('system');
     });
 
+    it('sincroniza o meta color-scheme ao inicializar e alternar o tema', async () => {
+        const meta = document.createElement('meta');
+        meta.name = 'color-scheme';
+        meta.content = 'dark';
+        document.head.appendChild(meta);
+
+        try {
+            mockMatchMedia(false);
+            document.cookie = 'appearance=light;path=/';
+
+            const { initializeTheme, useAppearance } =
+                await import('@/hooks/use-appearance');
+
+            initializeTheme();
+            expect(meta.content).toBe('light');
+
+            const { result } = renderHook(() => useAppearance());
+
+            act(() => {
+                result.current.updateAppearance('system');
+            });
+            expect(meta.content).toBe('light dark');
+
+            act(() => {
+                result.current.updateAppearance('dark');
+            });
+            expect(meta.content).toBe('dark');
+
+            act(() => {
+                result.current.updateAppearance('light');
+            });
+            expect(meta.content).toBe('light');
+        } finally {
+            meta.remove();
+        }
+    });
+
     it('snapshot SSR é determinístico e independente de matchMedia', async () => {
         mockMatchMedia(false);
 

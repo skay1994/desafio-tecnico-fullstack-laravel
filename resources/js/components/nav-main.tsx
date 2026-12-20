@@ -28,7 +28,9 @@ export function NavMain({ items = [] }: { items: NavItem[] }) {
                                     {item.icon && (
                                         <item.icon aria-hidden="true" />
                                     )}
-                                    <span>{item.title}</span>
+                                    <span className="group-data-[collapsible=icon]:hidden">
+                                        {item.title}
+                                    </span>
                                 </Link>
                             </SidebarMenuButton>
                         </SidebarMenuItem>
