@@ -48,7 +48,7 @@ Regra: **não usar hex, `bg-white`, `text-black` ou escalas `neutral-*`/`red-*`/
 ## 2. Tipografia e números
 
 - Família: **Instrument Sans** 400/500/600 (carregada no Blade); não usar 700+. Títulos com tracking negativo; eyebrows em caixa alta com tracking positivo.
-- Títulos: `PageHeader` h1 24 px mobile / 28 px desktop; `SectionCard`/`CardTitle` 15.5–16 px; corpo 14 px; small 12.5–13 px; helper 11.5–12 px; eyebrow 11 px.
+- Títulos: `PageHeader` h1 24 px mobile / 28 px desktop; `SectionCard`/`CardTitle` 15.5–16 px; `Heading` default `text-xl` no mobile e `md:text-2xl` no desktop, variante `small` `text-base leading-snug`, descrição `text-sm`; corpo 14 px; small 12.5–13 px; helper 11.5–12 px; eyebrow 11 px.
 - Valores monetários: use sempre `MoneyText` (centavos inteiros normalizados com `Math.round` → `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })`; valores não finitos como `NaN`/`±Infinity` renderizam `—`), com `tabular-nums` e `whitespace-nowrap`. Nunca use `float` nem formate moeda manualmente.
 
 ## 3. Componentes reutilizáveis (`resources/js/components/`)
@@ -57,7 +57,7 @@ Todos são primitives visuais, sem API, Inertia de negócio ou regras de domíni
 
 | Componente | Props principais | Variantes / estados |
 | --- | --- | --- |
-| `BrandMark` (`brand-mark.tsx`) | `size?: 'sm' \| 'md' \| 'lg'`, `tone?: 'default' \| 'mint' \| 'inverse'`, `label?`, `className?` (e `HTMLAttributes<HTMLSpanElement>` sem `children`/`aria-label`/`aria-hidden`) | Receipt + check SVG inline; `aria-hidden` sem `label`; `ReceiptCheckIcon` exportado para ilustração. Consumidores usam `label` para nome acessível, sem sobrescrever `aria-label`/`aria-hidden`. `AppLogo`/`AppLogoIcon` usam a marca e o wordmark “Reembolsos”. |
+| `BrandMark` (`brand-mark.tsx`) | `size?: 'sm' \| 'md' \| 'lg'`, `tone?: 'default' \| 'mint' \| 'inverse'`, `label?`, `className?` (e `HTMLAttributes<HTMLSpanElement>` sem `children`/`aria-label`/`aria-hidden`) | Receipt + check SVG inline; raios por token (`sm`→`rounded-sm`, `md`→`rounded-md`, `lg`→`rounded-lg`); `aria-hidden` sem `label`; `ReceiptCheckIcon` exportado para ilustração. Consumidores usam `label` para nome acessível, sem sobrescrever `aria-label`/`aria-hidden`. `AppLogo`/`AppLogoIcon` usam a marca e o wordmark “Reembolsos”; no estado `collapsible="icon"` da sidebar o `AppLogo` oculta o wordmark e reduz a marca para 32 px (`size-8!`). |
 | `PageHeader` (`page-header.tsx`) | `eyebrow?`, `title`, `description?`, `actions?`, `back?: { href, label }`, `meta?` | Empilha no mobile; `<h1>` único da página; `back` com seta. |
 | `SectionCard` (`section-card.tsx`) | `title?`, `description?`, `icon?`, `action?`, `footer?`, `contentClassName?` | Card 16 px com cabeçalho `h2`, corpo e rodapé separados por borda. |
 | `StatCard` (`stat-card.tsx`) | `label`, `value`, `hint?`, `icon`, `tone?`, `valueTone?` | Tons `neutral/primary/success/warning/info/destructive`; valor 25 px tabular. |
@@ -75,10 +75,10 @@ Ajustes visuais principais: `button` (40/36/44 px, raio 12, variantes `default/d
 
 ## 5. Receitas de layout
 
-- **Shell autenticado (`AppLayout` → `AppSidebarLayout`)**: `AppShell` + `AppSidebar` (petróleo escuro sempre, `collapsible="icon"`, vira `Sheet` no mobile) + `AppSidebarHeader` (topbar 64 px, borda `--border`, breadcrumbs) + conteúdo em `--background` com `max-width: 1120px`, padding 16 px mobile / 32 px desktop. Skip link “Skip to main content” leva a `#main-content`.
+- **Shell autenticado (`AppLayout` → `AppSidebarLayout`)**: `AppShell` + `AppSidebar` (petróleo escuro sempre, `collapsible="icon"`, vira `Sheet` no mobile; no estado colapsado o `AppLogo` mantém apenas a marca em 32 px e oculta o wordmark/`gap`) + `AppSidebarHeader` (topbar 64 px, borda `--border`, breadcrumbs) + conteúdo em `--background` com `max-width: 1120px`, padding 16 px mobile / 32 px desktop. Skip link “Skip to main content” leva a `#main-content`.
 - **Auth (`AuthLayout` → `auth-split-layout.tsx`)**: grid 46/54 em `lg+` com painel de marca petróleo contendo apenas watermark `ReceiptCheckIcon`, `BrandMark` mint e o wordmark “Reembolsos” (sem copy promocional, afirmações de funcionalidades, ano ou rodapé) e card de formulário `max-w-[400px]` à direita; no mobile vira faixa de marca compacta no topo (watermark + marca/wordmark) + card em coluna única. `title`/`description` existentes continuam vindo das páginas.
 - **Dashboard**: `PageHeader` + `SectionCard` + `EmptyState` neutro; sem placeholders quadriculados e sem dados inventados.
-- **Settings**: `SettingsLayout` com heading, nav lateral (`aria-label="Settings"`, ativo em `bg-primary-soft`) e seções em `SectionCard`; formulários e textos preservados.
+- **Settings**: `SettingsLayout` com heading, nav lateral (`aria-label="Settings"`, ativo em `bg-primary-soft`) e seções em `SectionCard`; `AppearanceTabs` com botões Light/Dark/System de alvo 44 px no mobile (`h-11 md:h-9`); formulários e textos preservados.
 - **Erros**: `ErrorPage` (sem rotas próprias) é usado por `resources/js/pages/error.tsx`; `bootstrap/app.php` (`withExceptions` → `respond`) renderiza a página Inertia `error` (pt-BR, dark padrão) com o status correto para 403/404/419/500/503 em requisições HTML/Inertia. Requisições JSON/API e erros de validação (422) mantêm a resposta padrão do Laravel. Em ambiente local com `APP_DEBUG=true`, o 500 preserva a página de debug do Laravel.
 
 ## 6. Acessibilidade
@@ -116,7 +116,7 @@ npm run test:unit:watch  # modo watch para desenvolvimento
 
 Cobertura atual (sem rede/servidor e sem snapshots):
 
-- `resources/js/components/__tests__/brand.test.tsx` — `BrandMark`, `ReceiptCheckIcon`, `AppLogo` e `AppLogoIcon` (SVG decorativo com `aria-hidden`, wordmark “Reembolsos”, tamanhos e tons).
+- `resources/js/components/__tests__/brand.test.tsx` — `BrandMark`, `ReceiptCheckIcon`, `AppLogo` e `AppLogoIcon` (SVG decorativo com `aria-hidden`, wordmark “Reembolsos”, tamanhos e tons, inclusão das classes de colapso do `AppLogo`: marca `size-8!` e wordmark oculto em `group-data-[collapsible=icon]`).
 - `resources/js/components/__tests__/money-text.test.tsx` — `MoneyText` formatando centavos inteiros em pt-BR BRL (incluindo negativos e borda R$ 500,00 × R$ 500,01), arredondamento fracionário (`19.99` → `R$ 0,20`), valores não finitos (`NaN`/`±Infinity`) → `—`, `tabular-nums`/`whitespace-nowrap` e variantes.
 - `resources/js/components/__tests__/status-badge.test.tsx` — os cinco status do RF05 (`draft`→Rascunho, `pending`→Aguardando processamento, `processing`→Processando, `processed`→Processada, `failed`→Falha), `ExpenseVerdictBadge` (`Aprovada`/`Reprovada`), fallback sem crash para valores inesperados em runtime (`draft`/`rejected`) e garantia de que o dot/ícone decorativo é `aria-hidden` e o texto carrega o estado.
 - `resources/js/components/__tests__/step-indicator.test.tsx` — `StepIndicator` horizontal (3 passos, `aria-current="step"`, concluído/atual/futuro, limites de `current`, lista vazia retorna nulo) e variante compacta mobile.

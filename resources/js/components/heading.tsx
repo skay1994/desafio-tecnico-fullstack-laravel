@@ -12,14 +12,14 @@ export default function Heading({
             <h2
                 className={
                     variant === 'small'
-                        ? 'text-base leading-[1.3] font-semibold tracking-[-0.015em]'
-                        : 'text-[22px] leading-[1.2] font-semibold tracking-[-0.02em] md:text-2xl'
+                        ? 'text-base leading-snug font-semibold tracking-[-0.015em]'
+                        : 'text-xl leading-tight font-semibold tracking-[-0.02em] md:text-2xl'
                 }
             >
                 {title}
             </h2>
             {description && (
-                <p className="mt-1 max-w-[560px] text-[13px] leading-[1.5] text-muted-foreground">
+                <p className="mt-1 max-w-[560px] text-sm leading-normal text-muted-foreground">
                     {description}
                 </p>
             )}

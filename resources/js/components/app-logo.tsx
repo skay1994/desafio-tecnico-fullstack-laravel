@@ -16,12 +16,16 @@ export default function AppLogo({
     return (
         <span
             className={cn(
-                'flex min-w-0 items-center gap-2.5 text-current',
+                'flex min-w-0 items-center gap-2.5 text-current group-data-[collapsible=icon]:gap-0',
                 className,
             )}
         >
-            <BrandMark size={size} tone={tone} />
-            <span className="grid min-w-0 flex-1 text-left text-sm">
+            <BrandMark
+                size={size}
+                tone={tone}
+                className="group-data-[collapsible=icon]:size-8!"
+            />
+            <span className="grid min-w-0 flex-1 text-left text-sm group-data-[collapsible=icon]:hidden">
                 <span className="truncate text-[17px] leading-tight font-semibold tracking-[-0.025em]">
                     Reembolsos
                 </span>

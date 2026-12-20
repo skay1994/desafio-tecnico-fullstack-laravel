@@ -69,13 +69,19 @@ describe('AppLogo e AppLogoIcon', () => {
     it('exibe o wordmark "Reembolsos" com a marca em tom mint por padrão', () => {
         const { container } = render(<AppLogo />);
 
-        expect(screen.getByText('Reembolsos')).toBeInTheDocument();
+        const wordmark = screen.getByText('Reembolsos');
+
+        expect(wordmark).toBeInTheDocument();
+        expect(wordmark.parentElement).toHaveClass(
+            'group-data-[collapsible=icon]:hidden',
+        );
 
         const mark = container.querySelector('[data-slot="brand-mark"]');
 
         expect(mark).toHaveAttribute('data-size', 'md');
         expect(mark).toHaveAttribute('data-tone', 'mint');
         expect(mark).toHaveAttribute('aria-hidden', 'true');
+        expect(mark).toHaveClass('group-data-[collapsible=icon]:size-8!');
     });
 
     it('propaga tamanho e tom personalizados no AppLogo', () => {

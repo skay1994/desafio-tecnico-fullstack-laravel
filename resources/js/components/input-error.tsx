@@ -19,7 +19,7 @@ export default function InputError({
             )}
         >
             <CircleAlert
-                className="mt-px size-[13px] shrink-0"
+                className="mt-px size-3.5 shrink-0"
                 aria-hidden="true"
             />
             <span>{message}</span>

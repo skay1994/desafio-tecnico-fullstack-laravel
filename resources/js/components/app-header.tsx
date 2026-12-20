@@ -92,13 +92,13 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                                 side="left"
                                 className="flex h-full w-64 flex-col items-stretch justify-between border-sidebar-border bg-sidebar text-sidebar-foreground"
                             >
-                                <SheetTitle className="sr-only">
-                                    Navigation menu
-                                </SheetTitle>
-                                <SheetDescription className="sr-only">
-                                    Primary and resource navigation links
-                                </SheetDescription>
                                 <SheetHeader className="flex justify-start text-left">
+                                    <SheetTitle className="sr-only">
+                                        Navigation menu
+                                    </SheetTitle>
+                                    <SheetDescription className="sr-only">
+                                        Primary and resource navigation links
+                                    </SheetDescription>
                                     <AppLogo tone="mint" />
                                 </SheetHeader>
                                 <div className="flex h-full flex-1 flex-col space-y-4 p-4">

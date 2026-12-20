@@ -5,9 +5,9 @@ export type BrandMarkSize = 'sm' | 'md' | 'lg';
 export type BrandMarkTone = 'default' | 'mint' | 'inverse';
 
 const sizeStyles: Record<BrandMarkSize, string> = {
-    sm: 'size-7 rounded-[9px] [&>svg]:size-4',
-    md: 'size-9 rounded-[11px] [&>svg]:size-[21px]',
-    lg: 'size-12 rounded-[15px] [&>svg]:size-7',
+    sm: 'size-7 rounded-sm [&>svg]:size-4',
+    md: 'size-9 rounded-md [&>svg]:size-[21px]',
+    lg: 'size-12 rounded-lg [&>svg]:size-7',
 };
 
 const toneStyles: Record<BrandMarkTone, string> = {

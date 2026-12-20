@@ -15,16 +15,16 @@ export function UserInfo({
         <>
             <Avatar className="size-8 overflow-hidden rounded-full">
                 <AvatarImage src={user.avatar} alt={user.name} />
-                <AvatarFallback className="rounded-full bg-primary-soft text-[11.5px] font-semibold text-primary-soft-foreground">
+                <AvatarFallback className="rounded-full bg-primary-soft text-xs font-semibold text-primary-soft-foreground">
                     {getInitials(user.name)}
                 </AvatarFallback>
             </Avatar>
             <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
-                <span className="truncate text-[13px] font-semibold">
+                <span className="truncate text-sm font-semibold">
                     {user.name}
                 </span>
                 {showEmail && (
-                    <span className="truncate text-[11px] text-muted-foreground">
+                    <span className="truncate text-xs text-muted-foreground">
                         {user.email}
                     </span>
                 )}
