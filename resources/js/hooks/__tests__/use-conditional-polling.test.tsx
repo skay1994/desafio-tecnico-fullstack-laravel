@@ -1,0 +1,139 @@
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const reloadMock = vi.fn((options?: { onSuccess?: () => void }) => {
+    options?.onSuccess?.();
+});
+
+vi.mock('@inertiajs/react', () => ({
+    router: {
+        reload: (options?: { onSuccess?: () => void }) => reloadMock(options),
+    },
+}));
+
+import { useConditionalPolling } from '@/hooks/use-conditional-polling';
+
+function setDocumentHidden(hidden: boolean): void {
+    Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        value: hidden,
+    });
+}
+
+describe('useConditionalPolling', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        reloadMock.mockClear();
+        setDocumentHidden(false);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        setDocumentHidden(false);
+    });
+
+    it('não recarrega quando não há pendências e reporta isPolling falso', () => {
+        const { result } = renderHook(() =>
+            useConditionalPolling(false, {
+                only: ['requests'],
+                intervalMs: 1000,
+            }),
+        );
+
+        act(() => {
+            vi.advanceTimersByTime(5000);
+        });
+
+        expect(result.current.isPolling).toBe(false);
+        expect(reloadMock).not.toHaveBeenCalled();
+    });
+
+    it('recarrega somente os props indicados periodicamente enquanto ativo e visível', () => {
+        const { result, unmount } = renderHook(() =>
+            useConditionalPolling(true, {
+                only: ['request'],
+                intervalMs: 1000,
+            }),
+        );
+
+        expect(result.current.isPolling).toBe(true);
+        expect(result.current.lastUpdatedAt).toBeNull();
+
+        act(() => {
+            vi.advanceTimersByTime(2000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(2);
+        expect(reloadMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                only: ['request'],
+                onSuccess: expect.any(Function),
+            }),
+        );
+        expect(result.current.lastUpdatedAt).toBeInstanceOf(Date);
+
+        unmount();
+
+        act(() => {
+            vi.advanceTimersByTime(3000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('pausa quando document.hidden é verdadeiro e retoma ao ficar visível', () => {
+        const { result } = renderHook(() =>
+            useConditionalPolling(true, { intervalMs: 1000 }),
+        );
+
+        setDocumentHidden(true);
+
+        act(() => {
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+
+        expect(result.current.isPolling).toBe(false);
+
+        act(() => {
+            vi.advanceTimersByTime(3000);
+        });
+
+        expect(reloadMock).not.toHaveBeenCalled();
+
+        setDocumentHidden(false);
+
+        act(() => {
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+
+        expect(result.current.isPolling).toBe(true);
+
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('para de recarregar quando a condição ativa deixa de ser verdadeira', () => {
+        const { rerender } = renderHook(
+            ({ active }: { active: boolean }) =>
+                useConditionalPolling(active, { intervalMs: 1000 }),
+            { initialProps: { active: true } },
+        );
+
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(1);
+
+        rerender({ active: false });
+
+        act(() => {
+            vi.advanceTimersByTime(3000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(1);
+    });
+});

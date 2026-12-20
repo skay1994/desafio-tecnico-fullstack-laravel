@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'vitest';
+import {
+    buildExpensePayload,
+    calculateTotalCents,
+    formatCpfInput,
+    formatDateBr,
+    formatDateTimeBr,
+    isExpenseRowEmpty,
+    isValidCpf,
+    MAX_MONEY_CENTS,
+    parseBrlToCents,
+    validateExpenseRow,
+    validateIdentification,
+} from '@/lib/reimbursement';
+import type { ExpenseFormRow } from '@/lib/reimbursement';
+
+const baseRow: ExpenseFormRow = {
+    key: 'row-1',
+    category: 'food',
+    description: 'Almoço',
+    spent_on: '2026-12-10',
+    amount: '150,00',
+    receipt_number: 'REC-001',
+    notes: '',
+};
+
+describe('parseBrlToCents', () => {
+    it.each([
+        ['150,00', 15000],
+        ['1.234,56', 123456],
+        ['1234', 123400],
+        ['150,5', 15050],
+        ['R$ 1.234,56', 123456],
+        ['r$0,01', 1],
+        ['0,00', 0],
+    ])('converte %s em %i centavos sem float', (input, expected) => {
+        expect(parseBrlToCents(input)).toBe(expected);
+    });
+
+    it.each([
+        '',
+        '   ',
+        'abc',
+        '1,234.56',
+        '10.999',
+        '150,123',
+        '-10,00',
+        '1.000.000.000,01',
+        '999999999999999999999',
+    ])('rejeita o formato não positivo ou inválido %s', (input) => {
+        expect(parseBrlToCents(input)).toBeNull();
+    });
+
+    it('aceita o limite máximo de centavos', () => {
+        expect(parseBrlToCents('1.000.000.000,00')).toBe(MAX_MONEY_CENTS);
+    });
+});
+
+describe('CPF e identificação', () => {
+    it('formata CPF com máscara progressiva', () => {
+        expect(formatCpfInput('52998224725')).toBe('529.982.247-25');
+        expect(formatCpfInput('52998')).toBe('529.98');
+        expect(formatCpfInput('52998224725999')).toBe('529.982.247-25');
+    });
+
+    it.each(['52998224725', '529.982.247-25'])(
+        'valida CPF numericamente válido %s',
+        (cpf) => {
+            expect(isValidCpf(cpf)).toBe(true);
+        },
+    );
+
+    it.each(['111.111.111-11', '529.982.247-24', '123', ''])(
+        'rejeita CPF inválido %s',
+        (cpf) => {
+            expect(isValidCpf(cpf)).toBe(false);
+        },
+    );
+
+    it('valida identificação obrigatória com mensagens pt-BR', () => {
+        const errors = validateIdentification({
+            requester_name: '',
+            cpf: '111.111.111-11',
+            email: 'invalido',
+            department: '',
+            justification: '',
+        });
+
+        expect(errors).toEqual({
+            requester_name: 'O campo nome do solicitante é obrigatório.',
+            cpf: 'O campo CPF não é um CPF válido.',
+            email: 'O campo e-mail deve ser um endereço de e-mail válido.',
+            department: 'O campo departamento é obrigatório.',
+            justification: 'O campo justificativa é obrigatório.',
+        });
+    });
+
+    it('aceita identificação válida', () => {
+        expect(
+            validateIdentification({
+                requester_name: 'Maria Souza',
+                cpf: '529.982.247-25',
+                email: 'maria@example.com',
+                department: 'Financeiro',
+                justification: 'Viagem a trabalho.',
+            }),
+        ).toEqual({});
+    });
+});
+
+describe('despesas do wizard', () => {
+    it('identifica linhas totalmente vazias', () => {
+        expect(
+            isExpenseRowEmpty({
+                category: '',
+                description: '',
+                spent_on: '',
+                amount: '',
+                receipt_number: '',
+                notes: '',
+            }),
+        ).toBe(true);
+        expect(isExpenseRowEmpty(baseRow)).toBe(false);
+    });
+
+    it('valida despesa completa e retorna centavos inteiros', () => {
+        expect(validateExpenseRow(baseRow)).toEqual({
+            errors: {},
+            amountCents: 15000,
+        });
+    });
+
+    it('rejeita campos obrigatórios ausentes e valor inválido', () => {
+        const result = validateExpenseRow({
+            category: '',
+            description: '',
+            spent_on: '',
+            amount: '0,00',
+            receipt_number: '',
+            notes: '',
+        });
+
+        expect(result.amountCents).toBeNull();
+        expect(result.errors).toEqual({
+            category: 'O campo categoria é obrigatório.',
+            description: 'O campo descrição é obrigatório.',
+            spent_on: 'O campo data da despesa é obrigatório.',
+            amount: 'O campo valor deve ser maior que zero.',
+            receipt_number: 'O campo número do comprovante é obrigatório.',
+        });
+    });
+
+    it('soma somente despesas válidas em centavos inteiros', () => {
+        const rows: ExpenseFormRow[] = [
+            baseRow,
+            {
+                ...baseRow,
+                key: 'row-2',
+                amount: '50,50',
+                receipt_number: 'REC-002',
+            },
+            {
+                ...baseRow,
+                key: 'row-3',
+                amount: 'invalido',
+                receipt_number: 'REC-003',
+            },
+            {
+                key: 'row-4',
+                category: '',
+                description: '',
+                spent_on: '',
+                amount: '',
+                receipt_number: '',
+                notes: '',
+            },
+        ];
+
+        expect(calculateTotalCents(rows)).toBe(15000 + 5050);
+    });
+
+    it('monta payload removendo chaves locais e linhas vazias', () => {
+        const rows: ExpenseFormRow[] = [
+            baseRow,
+            {
+                key: 'vazio',
+                category: '',
+                description: '',
+                spent_on: '',
+                amount: '',
+                receipt_number: '',
+                notes: '',
+            },
+        ];
+
+        expect(buildExpensePayload(rows)).toEqual([
+            {
+                category: 'food',
+                description: 'Almoço',
+                spent_on: '2026-12-10',
+                amount: '150,00',
+                receipt_number: 'REC-001',
+                notes: '',
+            },
+        ]);
+    });
+});
+
+describe('formatação de datas', () => {
+    it('formata datas Y-m-d sem deslocamento de fuso', () => {
+        expect(formatDateBr('2026-12-05')).toBe('05/12/2026');
+        expect(formatDateBr(null)).toBe('—');
+        expect(formatDateBr('05/12/2026')).toBe('—');
+    });
+
+    it('formata timestamps ISO no fuso America/Sao_Paulo', () => {
+        expect(formatDateTimeBr('2026-12-01T12:00:00Z')).toContain(
+            '01/12/2026',
+        );
+        expect(formatDateTimeBr('2026-12-01T12:00:00Z')).toContain('09:00');
+        expect(formatDateTimeBr(null)).toBe('—');
+        expect(formatDateTimeBr('invalido')).toBe('—');
+    });
+});
