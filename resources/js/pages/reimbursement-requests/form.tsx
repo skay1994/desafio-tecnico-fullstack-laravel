@@ -2,6 +2,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import {
     ArrowLeft,
     ArrowRight,
+    CalendarDays,
     CheckCircle2,
     CircleAlert,
     FileCheck2,
@@ -44,6 +45,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import {
+    brDateToIso,
     buildExpensePayload,
     calculateTotalCents,
     formatCpfInput,
@@ -99,6 +101,14 @@ const steps = [
     },
 ];
 
+function RequiredMark() {
+    return (
+        <span aria-hidden="true" className="text-destructive">
+            *
+        </span>
+    );
+}
+
 let expenseKeySequence = 0;
 
 function newExpenseKey(): string {
@@ -152,6 +162,7 @@ export default function ReimbursementRequestForm({
     const [actionError, setActionError] = useState<string | null>(null);
     const stepFocusRef = useRef<HTMLDivElement>(null);
     const didMountRef = useRef(false);
+    const datePickerRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
     const form = useForm<FormData>(() => ({
         requester_name:
@@ -492,6 +503,27 @@ export default function ReimbursementRequestForm({
         setCurrentStep((step) => Math.max(0, step - 1));
     };
 
+    const openDatePicker = (key: string) => {
+        const input = datePickerRefs.current[key];
+
+        if (!input) {
+            return;
+        }
+
+        if (typeof input.showPicker === 'function') {
+            try {
+                input.showPicker();
+
+                return;
+            } catch {
+                // Fallback para navegadores que bloqueiam showPicker.
+            }
+        }
+
+        input.focus();
+        input.click();
+    };
+
     const buildPayload = () => ({
         requester_name: form.data.requester_name.trim(),
         cpf: form.data.cpf.trim(),
@@ -662,6 +694,9 @@ export default function ReimbursementRequestForm({
                         Etapa {currentStep + 1} de {steps.length}:{' '}
                         {steps[currentStep].label}
                     </div>
+                    <p className="mt-4 text-right text-[12px] text-muted-foreground">
+                        <RequiredMark /> Campos obrigatórios
+                    </p>
                 </SectionCard>
 
                 <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
@@ -675,7 +710,7 @@ export default function ReimbursementRequestForm({
                                 <div className="grid items-start gap-4 sm:grid-cols-2">
                                     <div className="grid gap-1.5 sm:col-span-2">
                                         <Label htmlFor="requester_name">
-                                            Nome do solicitante
+                                            Nome do solicitante <RequiredMark />
                                         </Label>
                                         <Input
                                             id="requester_name"
@@ -710,7 +745,9 @@ export default function ReimbursementRequestForm({
                                     </div>
 
                                     <div className="grid gap-1.5">
-                                        <Label htmlFor="cpf">CPF</Label>
+                                        <Label htmlFor="cpf">
+                                            CPF <RequiredMark />
+                                        </Label>
                                         <Input
                                             id="cpf"
                                             name="cpf"
@@ -745,7 +782,8 @@ export default function ReimbursementRequestForm({
                                             id="cpf-hint"
                                             className="text-xs text-muted-foreground"
                                         >
-                                            O CPF é usado apenas para
+                                            Informe no formato 000.000.000-00. O
+                                            CPF é usado apenas para
                                             identificação da solicitação.
                                         </p>
                                         <InputError
@@ -755,7 +793,9 @@ export default function ReimbursementRequestForm({
                                     </div>
 
                                     <div className="grid gap-1.5">
-                                        <Label htmlFor="email">E-mail</Label>
+                                        <Label htmlFor="email">
+                                            E-mail <RequiredMark />
+                                        </Label>
                                         <Input
                                             id="email"
                                             name="email"
@@ -789,7 +829,7 @@ export default function ReimbursementRequestForm({
 
                                     <div className="grid gap-1.5 sm:col-span-2">
                                         <Label htmlFor="department">
-                                            Departamento
+                                            Departamento <RequiredMark />
                                         </Label>
                                         <Input
                                             id="department"
@@ -823,7 +863,7 @@ export default function ReimbursementRequestForm({
 
                                     <div className="grid gap-1.5 sm:col-span-2">
                                         <Label htmlFor="justification">
-                                            Justificativa
+                                            Justificativa <RequiredMark />
                                         </Label>
                                         <Textarea
                                             id="justification"
@@ -1072,7 +1112,8 @@ export default function ReimbursementRequestForm({
                                                                         <Label
                                                                             htmlFor={`expense-${expense.key}-category`}
                                                                         >
-                                                                            Categoria
+                                                                            Categoria{' '}
+                                                                            <RequiredMark />
                                                                         </Label>
                                                                         <Select
                                                                             value={
@@ -1139,46 +1180,105 @@ export default function ReimbursementRequestForm({
                                                                         >
                                                                             Data
                                                                             da
-                                                                            despesa
+                                                                            despesa{' '}
+                                                                            <RequiredMark />
                                                                         </Label>
-                                                                        <Input
-                                                                            id={`expense-${expense.key}-spent-on`}
-                                                                            type="text"
-                                                                            name={`expenses[${index}][spent_on]`}
-                                                                            value={
-                                                                                expense.spent_on
-                                                                            }
-                                                                            onChange={(
-                                                                                event,
-                                                                            ) =>
-                                                                                updateExpenseField(
-                                                                                    expense.key,
-                                                                                    'spent_on',
-                                                                                    formatDateInput(
-                                                                                        event
-                                                                                            .target
-                                                                                            .value,
-                                                                                    ),
-                                                                                )
-                                                                            }
-                                                                            inputMode="numeric"
-                                                                            autoComplete="off"
-                                                                            placeholder="dd/mm/aaaa"
-                                                                            maxLength={
-                                                                                10
-                                                                            }
-                                                                            required
-                                                                            aria-invalid={
-                                                                                spentOnError
-                                                                                    ? true
-                                                                                    : undefined
-                                                                            }
-                                                                            aria-describedby={
-                                                                                spentOnError
-                                                                                    ? `expense-${expense.key}-spent-on-error`
-                                                                                    : undefined
-                                                                            }
-                                                                        />
+                                                                        <div className="relative">
+                                                                            <Input
+                                                                                id={`expense-${expense.key}-spent-on`}
+                                                                                type="text"
+                                                                                name={`expenses[${index}][spent_on]`}
+                                                                                value={
+                                                                                    expense.spent_on
+                                                                                }
+                                                                                onChange={(
+                                                                                    event,
+                                                                                ) =>
+                                                                                    updateExpenseField(
+                                                                                        expense.key,
+                                                                                        'spent_on',
+                                                                                        formatDateInput(
+                                                                                            event
+                                                                                                .target
+                                                                                                .value,
+                                                                                        ),
+                                                                                    )
+                                                                                }
+                                                                                inputMode="numeric"
+                                                                                autoComplete="off"
+                                                                                placeholder="dd/mm/aaaa"
+                                                                                maxLength={
+                                                                                    10
+                                                                                }
+                                                                                className="pr-12"
+                                                                                required
+                                                                                aria-invalid={
+                                                                                    spentOnError
+                                                                                        ? true
+                                                                                        : undefined
+                                                                                }
+                                                                                aria-describedby={
+                                                                                    spentOnError
+                                                                                        ? `expense-${expense.key}-spent-on-error`
+                                                                                        : undefined
+                                                                                }
+                                                                            />
+                                                                            <input
+                                                                                ref={(
+                                                                                    element,
+                                                                                ) => {
+                                                                                    datePickerRefs.current[
+                                                                                        expense.key
+                                                                                    ] =
+                                                                                        element;
+                                                                                }}
+                                                                                type="date"
+                                                                                tabIndex={
+                                                                                    -1
+                                                                                }
+                                                                                aria-hidden="true"
+                                                                                className="sr-only"
+                                                                                value={
+                                                                                    brDateToIso(
+                                                                                        expense.spent_on,
+                                                                                    ) ??
+                                                                                    ''
+                                                                                }
+                                                                                onChange={(
+                                                                                    event,
+                                                                                ) =>
+                                                                                    updateExpenseField(
+                                                                                        expense.key,
+                                                                                        'spent_on',
+                                                                                        isoToBrDate(
+                                                                                            event
+                                                                                                .target
+                                                                                                .value,
+                                                                                        ),
+                                                                                    )
+                                                                                }
+                                                                                disabled={
+                                                                                    processing
+                                                                                }
+                                                                            />
+                                                                            <Button
+                                                                                type="button"
+                                                                                variant="ghost"
+                                                                                size="icon"
+                                                                                onClick={() =>
+                                                                                    openDatePicker(
+                                                                                        expense.key,
+                                                                                    )
+                                                                                }
+                                                                                disabled={
+                                                                                    processing
+                                                                                }
+                                                                                aria-label="Selecionar data"
+                                                                                className="absolute top-1/2 right-0.5 -translate-y-1/2 text-muted-foreground"
+                                                                            >
+                                                                                <CalendarDays aria-hidden="true" />
+                                                                            </Button>
+                                                                        </div>
                                                                         <InputError
                                                                             id={`expense-${expense.key}-spent-on-error`}
                                                                             message={
@@ -1191,7 +1291,8 @@ export default function ReimbursementRequestForm({
                                                                         <Label
                                                                             htmlFor={`expense-${expense.key}-description`}
                                                                         >
-                                                                            Descrição
+                                                                            Descrição{' '}
+                                                                            <RequiredMark />
                                                                         </Label>
                                                                         <Input
                                                                             id={`expense-${expense.key}-description`}
@@ -1237,45 +1338,55 @@ export default function ReimbursementRequestForm({
                                                                         <Label
                                                                             htmlFor={`expense-${expense.key}-amount`}
                                                                         >
-                                                                            Valor
+                                                                            Valor{' '}
+                                                                            <RequiredMark />
                                                                         </Label>
-                                                                        <Input
-                                                                            id={`expense-${expense.key}-amount`}
-                                                                            name={`expenses[${index}][amount]`}
-                                                                            value={
-                                                                                expense.amount
-                                                                            }
-                                                                            onChange={(
-                                                                                event,
-                                                                            ) =>
-                                                                                updateExpenseField(
-                                                                                    expense.key,
-                                                                                    'amount',
-                                                                                    formatCurrencyInput(
-                                                                                        event
-                                                                                            .target
-                                                                                            .value,
-                                                                                    ),
-                                                                                )
-                                                                            }
-                                                                            inputMode="numeric"
-                                                                            autoComplete="off"
-                                                                            placeholder="0,00"
-                                                                            maxLength={
-                                                                                16
-                                                                            }
-                                                                            required
-                                                                            aria-invalid={
-                                                                                amountError
-                                                                                    ? true
-                                                                                    : undefined
-                                                                            }
-                                                                            aria-describedby={
-                                                                                amountError
-                                                                                    ? `expense-${expense.key}-amount-error`
-                                                                                    : undefined
-                                                                            }
-                                                                        />
+                                                                        <div className="relative">
+                                                                            <span
+                                                                                aria-hidden="true"
+                                                                                className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center pl-[13px] text-sm font-medium text-muted-foreground"
+                                                                            >
+                                                                                R$
+                                                                            </span>
+                                                                            <Input
+                                                                                id={`expense-${expense.key}-amount`}
+                                                                                name={`expenses[${index}][amount]`}
+                                                                                value={
+                                                                                    expense.amount
+                                                                                }
+                                                                                onChange={(
+                                                                                    event,
+                                                                                ) =>
+                                                                                    updateExpenseField(
+                                                                                        expense.key,
+                                                                                        'amount',
+                                                                                        formatCurrencyInput(
+                                                                                            event
+                                                                                                .target
+                                                                                                .value,
+                                                                                        ),
+                                                                                    )
+                                                                                }
+                                                                                inputMode="numeric"
+                                                                                autoComplete="off"
+                                                                                placeholder="0,00"
+                                                                                maxLength={
+                                                                                    16
+                                                                                }
+                                                                                className="pl-10"
+                                                                                required
+                                                                                aria-invalid={
+                                                                                    amountError
+                                                                                        ? true
+                                                                                        : undefined
+                                                                                }
+                                                                                aria-describedby={
+                                                                                    amountError
+                                                                                        ? `expense-${expense.key}-amount-error`
+                                                                                        : undefined
+                                                                                }
+                                                                            />
+                                                                        </div>
                                                                         <InputError
                                                                             id={`expense-${expense.key}-amount-error`}
                                                                             message={
@@ -1290,7 +1401,8 @@ export default function ReimbursementRequestForm({
                                                                         >
                                                                             Número
                                                                             do
-                                                                            comprovante
+                                                                            comprovante{' '}
+                                                                            <RequiredMark />
                                                                         </Label>
                                                                         <Input
                                                                             id={`expense-${expense.key}-receipt`}

@@ -114,7 +114,7 @@ O núcleo backend já inclui o Job `ProcessReimbursementRequest`, as Actions `Sa
 
 Telas e rotas de solicitações (issue 12), autenticadas e verificadas:
 - `/reimbursement-requests` — listagem com filtros de situação/período, paginação, tabela/cards e polling automático enquanto houver solicitações `pending`/`processing` (pausa com a aba oculta);
-- `/reimbursement-requests/create` — wizard de 3 etapas (Identificação, Despesas, Revisão) com salvamento de rascunho e envio; campos com formato usam máscara durante a digitação (CPF `000.000.000-00`, valor `1.234,56`, data `dd/mm/aaaa` convertida para `Y-m-d` no envio) e validação alinhada client/server; o limite RF04 exibido no alerta vem do backend (`amountLimitLabel`, derivado de `ExpenseAnalyzer::AMOUNT_LIMIT_CENTS`/`MoneyCast`);
+- `/reimbursement-requests/create` — wizard de 3 etapas (Identificação, Despesas, Revisão) com salvamento de rascunho e envio; asterisco vermelho nos obrigatórios, campos com formato usam máscara durante a digitação (CPF `000.000.000-00`, valor `1.234,56` com prefixo visual `R$`, data `dd/mm/aaaa` com botão de calendário e conversão para `Y-m-d` no envio) e validação alinhada client/server; o limite RF04 exibido no alerta vem do backend (`amountLimitLabel`, derivado de `ExpenseAnalyzer::AMOUNT_LIMIT_CENTS`/`MoneyCast`);
 - `/reimbursement-requests/{uuid}/edit` — retomada/edição de rascunho e envio para processamento;
 - `/reimbursement-requests/{uuid}` — detalhes com totais/contagens, despesas aprovadas/reprovadas com motivos, histórico de tentativas e ação “Reprocessar” para solicitações `failed` do dono;
 - item “Solicitações” na sidebar e CTA no painel. O acesso a solicitações de outro usuário retorna 403 e UUID inexistente retorna 404.
