@@ -1,7 +1,6 @@
 # INSTALL.md — Sistema de Solicitação e Processamento de Reembolsos
 
-> Documento de instalação e execução. Cobre a base Laravel 12 + React/Inertia, PostgreSQL, Redis, Horizon, fila, build do frontend, testes, Pint, tipos e CI (issue `[01] Infra base`), a camada de dados/enums/UUID/`MoneyCast`/seeders (issue `[03] Modelo de dados`), as regras puras CPF/`Money`/RF04 e a Policy/localização (issues `[05]`/`[07]`), o núcleo backend de solicitações — config, Form Requests, Actions, Job com retry/backoff/`failed()` e testes com fila real (issue `[10] Núcleo backend`) —, o fluxo HTTP/Inertia completo — rotas/controller, wizard 3 etapas, listagem com filtros/paginação/polling, detalhes/reprocessar e testes Pest/Vitest (issue `[12] Fluxo HTTP/Inertia`) — e a suíte E2E com Pest Browser/Playwright Chromium, validação manual com Redis/Horizon e CI atualizada (issue `[14] E2E`).
-> A revisão final de entrega/PR ao upstream fica para a issue `[15]`.
+> Documento de instalação e execução. Cobre a base Laravel 12 + React/Inertia, PostgreSQL, Redis, Horizon, fila, build do frontend, testes, Pint, tipos e CI (issue `[01] Infra base`), a camada de dados/enums/UUID/`MoneyCast`/seeders (issue `[03] Modelo de dados`), as regras puras CPF/`Money`/RF04 e a Policy/localização (issues `[05]`/`[07]`), o padrão visual/tema escuro (issue `[08]`), o núcleo backend de solicitações — config, Form Requests, Actions, Job com retry/backoff/`failed()` e testes com fila real (issue `[10] Núcleo backend`) —, o fluxo HTTP/Inertia completo — rotas/controller, wizard 3 etapas, listagem com filtros/paginação/polling, detalhes/reprocessar e testes Pest/Vitest (issue `[12] Fluxo HTTP/Inertia`) — e a suíte E2E com Pest Browser/Playwright Chromium, validação manual com Redis/Horizon e CI atualizada (issue `[14] E2E`). A revisão final de documentação, a validação de clone limpo e as evidências de entrega estão consolidadas na seção 9 (issue `[15] Entrega final`).
 
 ## 1. Pré-requisitos e versões
 
@@ -9,7 +8,7 @@
 | --- | --- |
 | PHP | `^8.3` no `composer.json`; Docker/Sail e lerd configurados com **PHP 8.4** |
 | Composer | 2.x |
-| Node.js | 22.x (`node -v` → `v22.24.0` no ambiente local validado) |
+| Node.js | 22.x no lerd/CI (local validado `v22.24.0`; CI fixa `22.22.2`); a imagem Sail local usada na validação roda Node `v24.24.0` |
 | npm | 10+ (lockfile `package-lock.json` commitado; CI usa `npm ci`) |
 | PostgreSQL | 18 (`postgres:18-alpine`) no Sail/CI; serviço PostgreSQL do lerd (v16) no modo local |
 | Redis | `redis:alpine` no Sail; serviço Redis do lerd no modo local |
@@ -126,6 +125,10 @@ php artisan test                 # suíte Unit + Feature (não exige Chromium)
 vendor/bin/pint --test
 npm run build
 npm run types:check
+npm run test:unit -- --reporter=dot
+npm run lint:check
+npm run format:check
+npm run build:ssr
 ```
 
 `npm run types:check` deve rodar **depois** de `npm run build`, pois o plugin do Wayfinder gera `resources/js/actions`, `resources/js/routes` e `resources/js/wayfinder` durante o build (pastas ignoradas pelo Git).
@@ -266,13 +269,14 @@ Nunca commite `.env`, `.lerd.local.yaml`, `vendor/`, `node_modules/`, `public/bu
 
 - O resolver do Inertia usa `import.meta.glob('./pages/**/*.tsx')` (sem `eager`), gerando um chunk separado por página. O build validado gerou chunks de página incluindo `welcome`, `login`, `register`, `dashboard`, `settings/profile`, `settings/security`, `reimbursement-requests/{index,form,show}`.
 - `vite.config.ts` separa o vendor em `react-vendor` (React/ReactDOM/scheduler) e `inertia-vendor` (`@inertiajs/*`) via `build.rollupOptions.output.manualChunks`, sem aumentar `chunkSizeWarningLimit`.
-- Tamanhos reais do build validado (Vite 7.3.8, após a issue 12):
-  - entrada da aplicação `app-*.js`: **102,41 kB** (gzip 35,27 kB);
+- Tamanhos reais do build final validado (Vite 7.3.8):
+  - entrada da aplicação `app-*.js`: **102,41 kB** (gzip 35,25 kB);
+  - layout compartilhado `app-layout-*.js`: **98,69 kB** (gzip 30,19 kB);
   - `react-vendor-*.js`: **223,18 kB** (gzip 69,55 kB);
   - `inertia-vendor-*.js`: **232,04 kB** (gzip 78,66 kB);
-  - `app-*.css`: **100,55 kB** (gzip 17,48 kB);
-  - páginas de reembolso sob demanda: `form-*.js` **32,12 kB** (gzip 10,24 kB), `show-*.js` **21,88 kB** (gzip 7,51 kB) e `reimbursement-requests-*.js` **14,01 kB** (gzip 4,80 kB);
-  - nenhum chunk individual ultrapassa 500 kB e o aviso de tamanho do Vite não aparece. O total inicial em JS (app + vendors) é ~557 kB minificados (~183 kB gzip), dividido em três chunks.
+  - `app-*.css`: **100,72 kB** (gzip 17,51 kB);
+  - páginas de reembolso sob demanda: `form-*.js` **35,83 kB** (gzip 11,45 kB), `show-*.js` **21,98 kB** (gzip 7,55 kB) e `reimbursement-requests-*.js` **13,58 kB** (gzip 4,66 kB);
+  - nenhum chunk individual ultrapassa 500 kB e o aviso de tamanho do Vite não aparece. O total em JS da entrada + vendors + layout compartilhado é ~656 kB minificados (~214 kB gzip), dividido em quatro chunks.
 - `npm run build:ssr` compila também o entry SSR (`bootstrap/ssr/ssr.js` + assets) sem erro.
 - Antes do `manualChunks`, a entrada `app-*.js` tinha 558,17 kB e o Vite emitia o aviso de chunk > 500 kB.
 - `npm run types:check` (`tsc --noEmit`) requer o build prévio para que os arquivos tipados do Wayfinder existam.
@@ -301,7 +305,7 @@ Nunca commite `.env`, `.lerd.local.yaml`, `vendor/`, `node_modules/`, `public/bu
   - `DetailsAndRetryTest.php`: solicitação processada com totais/resultados/motivos, solicitação em falha com histórico sanitizado de tentativas, diálogo e ação “Reprocessar” (`failed → pending`) e bloqueio 403 de outro usuário;
   - `ErrorsAndResponsiveTest.php`: 404 no design system (pt-BR, dark, skip link “Pular para o conteúdo principal”) e navegação mobile 375 px com sidebar sheet sem overflow horizontal.
   - Estado validado: **5 testes E2E / 198 asserções** em Chromium; `composer test:e2e` (após `npm run build`).
-- Total validado no estado atual: **435 testes / 2175 asserções** Pest em PostgreSQL (`Unit`+`Feature`, sem Browser) e **163 testes Vitest** verdes, além dos 5 fluxos E2E.
+- Total validado no estado atual: **435 testes / 2175 asserções** Pest em PostgreSQL (`Unit`+`Feature`, sem Browser), **163 testes em 15 arquivos** Vitest verdes e **5 fluxos E2E / 198 asserções** em Chromium.
 - `tests/TestCase.php` aplica `$this->withoutVite()` no `setUp()`, então `php artisan test` não depende de `public/build` existir. `tests/BrowserTestCase.php` (usado só em `tests/Browser/`) não chama `withoutVite()` e configura `queue.default=database` e `inertia.ssr.enabled=false`, pois o E2E precisa dos assets reais compostos pelo Vite e valida o estado `pending` sem worker externo.
 - `tests/Pest.php` configura o Pest Browser com `inChrome()`, `inDarkMode()` e timeout de 15 s, sem modo headed por padrão; o Playwright está fixado em `1.59.1` no `package.json`/`package-lock.json`.
 - Formatação PHP: `vendor/bin/pint --test` (preset `laravel`).
@@ -313,15 +317,16 @@ Nunca commite `.env`, `.lerd.local.yaml`, `vendor/`, `node_modules/`, `public/bu
 
 ## 7. CI (GitHub Actions)
 
-O workflow `.github/workflows/tests.yml` roda em `push` e `pull_request`:
+O workflow roda no GitHub Actions em `push` e `pull_request` (job `tests` com `timeout-minutes: 20` e `concurrency` com `cancel-in-progress: true`):
 
-1. serviço `postgres:18-alpine` com banco `testing`, usuário `sail`/senha `password` e healthcheck `pg_isready`;
-2. PHP 8.4 com extensões `pdo_pgsql`, `pgsql`, `redis`, `intl`, `bcmath` e `composer:v2`;
-3. Node 22 com cache de npm; cache do Composer por `composer.lock`;
-4. passos: `composer install` → `.env` + `key:generate` → `npm ci` → `npm run build` → `npm run types:check` → `npm run test:unit` → `vendor/bin/pint --test` → `php artisan test` (suíte `Unit,Feature`, sem Chromium) → `npx playwright install --with-deps chromium` → `php artisan test --testsuite=Browser` (E2E após o build).
-5. extensões PHP: `pdo_pgsql`, `pgsql`, `redis`, `intl`, `bcmath` e `sockets` (exigida pelo `pest-plugin-browser`/Amp).
+1. runner fixado em `ubuntu-24.04` (o Playwright `1.59.1` não suporta Chromium no Ubuntu 26.04);
+2. serviço `postgres:18-alpine` com banco `testing`, usuário `sail`/senha `password` e healthcheck `pg_isready`;
+3. PHP 8.4 com extensões `pdo_pgsql`, `pgsql`, `redis`, `intl`, `bcmath` e `composer:v2`;
+4. Node `22.22.2` com cache de npm; cache do Composer por `composer.lock`;
+5. passos: `composer install` → `.env` + `key:generate` → `npm ci` → `npm run build` → `npm run types:check` → `npm run test:unit` → `vendor/bin/pint --test` → `php artisan test` (suíte `Unit,Feature`, sem Chromium) → `npx playwright install --with-deps chromium` → `php artisan test --testsuite=Browser` (E2E após o build);
+6. extensões PHP: `pdo_pgsql`, `pgsql`, `redis`, `intl`, `bcmath` e `sockets` (exigida pelo `pest-plugin-browser`/Amp).
 
-A execução real no GitHub Actions depende de fazer push; nesta execução o workflow foi apenas validado localmente (sintaxe YAML e comandos equivalentes). O ambiente de CI não usa `compose.yaml`: o PostgreSQL é um service container do próprio runner.
+A execução real no GitHub Actions foi validada no PR #16 do fork `skay1994`: o job `tests` passou em `ubuntu-24.04` nos eventos `push` e `pull_request` (conclusão `SUCCESS`, ~2 min cada). O ambiente de CI não usa `compose.yaml`: o PostgreSQL é um service container do próprio runner.
 
 ## 8. Troubleshooting
 
@@ -345,10 +350,50 @@ A execução real no GitHub Actions depende de fazer push; nesta execução o wo
 - `Horizon is inactive` significa apenas que o processo `php artisan horizon` não está rodando; no Sail ele é o serviço `horizon`, no lerd rode `php artisan horizon` em um terminal. Confira com `php artisan horizon:status`.
 - A fila precisa de `QUEUE_CONNECTION=redis` e `REDIS_CLIENT=phpredis`; o container PHP 8.4 do Sail e o PHP do lerd já incluem a extensão `redis`. No CI ela é instalada via `shivammathur/setup-php`.
 
-## 9. Seções a completar nas próximas issues
+## 9. Estado final, validação, clone limpo e limitações conhecidas
 
-- **Regras de negócio e fluxo de reembolsos (RF01–RF07):** implementadas — camada de dados (issue 03), regras puras `Cpf`/`Money`/`ExpenseAnalyzer`, Policy/localização (issues 05/07), núcleo backend (issue 10: `config/reimbursement.php`, Form Requests, Actions e Job) e fluxo HTTP/Inertia completo (issue 12: rotas/controller, wizard 3 etapas, listagem com filtros/paginação/polling, detalhes/reprocessar e navegação “Solicitações”).
-- **Reprodução de falha técnica e reprocessamento (RF07):** implementada no núcleo backend — passos em 3.5 (`REIMBURSEMENT_SIMULATE_FAILURE=true/false`, `job_tries=3`, `job_backoff=[5,15]`, `failed()`, `RetryRequest` e testes com worker real); o seed de demonstração contém uma solicitação em falha com 3 tentativas registradas e a tela de detalhes oferece a ação “Reprocessar”.
-- **Credenciais de demonstração e seeders fictícios:** implementados na issue 03 — `demo@example.com` / `password` e `outro@example.com` / `password`, criados por `DemoUserSeeder` + `ReimbursementRequestSeeder` de forma idempotente (`php artisan migrate:fresh --seed`).
-- **Testes E2E e validação manual (issue 14):** suíte Pest Browser/Playwright Chromium em `tests/Browser/` (5 fluxos, 198 asserções), script `composer test:e2e`, CI com instalação do Chromium e passo E2E, e validação manual via MCP `browse` em Docker Compose/Redis/Horizon (fluxo `submit → pending → processed` com polling, falha simulada `REIMBURSEMENT_SIMULATE_FAILURE=true → tentativas/backoff/failed → retry com simulação desligada → processed`, isolamento demo/outro, listagem/filtros/detalhes/403/404/mobile). Evidências locais (ignoradas pelo Git) em `.design/e2e-validation-report.md` e `.design/e2e-validation/`.
-- **Limitações conhecidas:** o workflow de CI ainda não foi executado no GitHub (sem push nesta etapa; validado localmente com os mesmos comandos); `compose.yaml` foi validado com os containers locais ativos. O Playwright está fixado em `1.59.1` porque versões mais novas (ex.: `1.66.1`) encerram o `run-server` quando o Symfony Process fecha o `stdin`; revisar o pin ao atualizar o `pest-plugin-browser`. A suíte E2E usa fila `database` e não sobe worker no navegador (o processamento assíncrono real é validado em testes de Feature com worker real e na validação manual com Horizon).
+### 9.1. Estado final das entregas
+
+- **Regras de negócio e fluxo de reembolsos (RF01–RF07):** implementadas — camada de dados (issue 03), regras puras `Cpf`/`Money`/`ExpenseAnalyzer`, Policy/localização (issues 05/07), padrão visual/tema escuro (issue 08), núcleo backend (issue 10: `config/reimbursement.php`, Form Requests, Actions e Job) e fluxo HTTP/Inertia completo (issue 12: rotas/controller, wizard 3 etapas, listagem com filtros/paginação/polling, detalhes/reprocessar e navegação “Solicitações”). A rastreabilidade RF01–RF07 está na seção 13.1 do `ARQUITETURA.md`.
+- **Reprodução de falha técnica e reprocessamento (RF07):** passos em 3.5 (`REIMBURSEMENT_SIMULATE_FAILURE=true/false`, `job_tries=3`, `job_backoff=[5,15]`, `failed()`, `RetryRequest` e testes com worker real); o seed de demonstração contém uma solicitação em falha com 3 tentativas registradas e a tela de detalhes oferece a ação “Reprocessar”.
+- **Credenciais de demonstração e seeders fictícios:** `demo@example.com` / `password` e `outro@example.com` / `password`, criados por `DemoUserSeeder` + `ReimbursementRequestSeeder` de forma idempotente (`php artisan migrate:fresh --seed`).
+- **Testes E2E e validação manual:** suíte Pest Browser/Playwright Chromium em `tests/Browser/` (5 fluxos, 198 asserções), script `composer test:e2e`, CI com instalação do Chromium e passo E2E, e validação manual via MCP `browse` em Docker Compose/Redis/Horizon (fluxo `submit → pending → processed` com polling, falha simulada `REIMBURSEMENT_SIMULATE_FAILURE=true → tentativas/backoff/failed → retry com simulação desligada → processed`, isolamento demo/outro, listagem/filtros/detalhes/403/404/mobile). Evidências locais (ignoradas pelo Git) em `.design/e2e-validation-report.md` e `.design/e2e-validation/`.
+
+### 9.2. Validação final real (issue 15 — 20/12/2026)
+
+Executada no ambiente Docker Compose (`laravel.test`, `horizon`, `pgsql`, `redis`; PHP 8.4.29, Laravel 12.77.0, Node v24.24.0 na imagem Sail, Vite 7.3.8, Pest 4.7.8, Pint 1.33.0):
+
+| Portão | Comando | Resultado real |
+| --- | --- | --- |
+| Pest Unit/Feature | `docker compose -f compose.yaml -f compose.override.yaml exec -T laravel.test php artisan test` | **435 testes / 2175 asserções**, todos passando (14,94 s) |
+| E2E Pest Browser | `... exec -T laravel.test composer test:e2e` (após `npm run build`) | **5 testes / 198 asserções** em Chromium, todos passando (20,48 s) |
+| Vitest | `... exec -T laravel.test npm run test:unit -- --reporter=dot` | **15 arquivos / 163 testes** passando |
+| Pint | `... exec -T laravel.test vendor/bin/pint --test` | **115 arquivos** PASS |
+| TypeScript | `... exec -T laravel.test npm run types:check` | verde (exit 0) |
+| ESLint | `... exec -T laravel.test npm run lint:check` | verde (exit 0) |
+| Prettier | `... exec -T laravel.test npm run format:check` | “All matched files use Prettier code style!” |
+| Build | `... exec -T laravel.test npm run build` | verde (Vite 7.3.8, sem aviso de chunk) |
+| Build SSR | `... exec -T laravel.test npm run build:ssr` | verde (`bootstrap/ssr/ssr.js` + assets) |
+
+- **CI:** workflow `tests` verde no PR #16 do fork `skay1994`, runner `ubuntu-24.04`, eventos `push` e `pull_request` (conclusão `SUCCESS`, ~2 min cada).
+- **Estado do ambiente local ao final:** Horizon ativo (`Horizon is running.`), migrações aplicadas, banco `laravel` com 2 usuários, 7 solicitações, 13 despesas, 6 tentativas, 0 `jobs` e 0 `failed_jobs`; `.env` com `REIMBURSEMENT_SIMULATE_FAILURE=false`; containers `pgsql`/`redis` saudáveis.
+
+### 9.3. Validação de clone limpo
+
+- Clone local do repositório em `/tmp/opencode/clean-clone` (commit de código `060f2cf`; o commit de documentação da issue 15 não altera código), sem `.env`, `vendor/`, `node_modules/`, `public/build/`, `.lerd.local.yaml` ou `.design/` versionados.
+- Executado em container `sail-8.4/app` conectado à rede do Compose com o clone montado em `/var/www/html`, usando PostgreSQL/Redis do Compose e um banco temporário `clean_clone_validation` (removido ao final):
+  1. `composer install --no-interaction --prefer-dist --no-progress` → OK;
+  2. `cp .env.example .env` + `php artisan key:generate` → OK;
+  3. `npm ci` → OK (516 pacotes, 0 vulnerabilidades);
+  4. `DB_DATABASE=clean_clone_validation php artisan migrate:fresh --seed --force` → OK (2 usuários, 7 solicitações, 13 despesas, 6 tentativas);
+  5. `npm run build`, `npm run types:check`, `npm run test:unit -- --reporter=dot` (15/163), `vendor/bin/pint --test` (115 arquivos), `npm run lint:check`, `npm run format:check` e `npm run build:ssr` → todos verdes;
+  6. `php artisan test` → 435 testes / 2175 asserções passando;
+  7. `npx playwright install --with-deps chromium` + `composer test:e2e` → 5 testes / 198 asserções passando.
+- Não repetido no clone: modo lerd (site local já registrado no host), processo `horizon` dedicado do clone e validação manual em navegador via MCP `browse` (executada no ambiente principal e registrada em `.design/e2e-validation-report.md`). O clone cobre instalação, banco/seeders, build, tipos, lint/format, suítes Pest/Vitest/E2E e manifest — todos os passos documentados nas seções 3.1–3.6.
+
+### 9.4. Limitações conhecidas e itens não concluídos
+
+- **SSR `system` → dark determinístico:** no servidor/hidratação SSR, a preferência `system` resolve como `dark` porque o servidor não conhece a preferência do SO; o cliente aplica o valor real após hidratar. Limitação aceita e documentada em `docs/DESIGN_SYSTEM.md` e na seção 12 do `ARQUITETURA.md`; sem impacto nas telas entregues (o SSR é desabilitado na suíte E2E).
+- **E2E sem worker externo:** a suíte `tests/Browser/` usa fila `database`, SSR desabilitado e não sobe worker no navegador; o processamento assíncrono real com Redis/Horizon foi validado manualmente via MCP `browse` e é coberto pelos testes de Feature com worker real (`queue:work database --once`).
+- **Playwright fixado em `1.59.1`:** versões mais novas (ex.: `1.66.1`) encerram o `run-server` quando o Symfony Process fecha o `stdin`; revisar o pin ao atualizar o `pest-plugin-browser`. O CI fixa `ubuntu-24.04` pela mesma compatibilidade de Chromium (o Playwright `1.59.1` não suporta Chromium no Ubuntu 26.04).
+- **Funcionalidades não concluídas:** nenhum requisito obrigatório do `README.md` ficou pendente; upload de arquivos e integração com serviços externos estão fora do escopo do desafio.

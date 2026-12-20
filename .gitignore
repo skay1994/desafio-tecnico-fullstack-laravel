@@ -27,3 +27,10 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+/.env.before_lerd
+.node-version
+.php-version
+.lerd.local.yaml
+.design/
+/design-concept.html
+/compose.override.yaml

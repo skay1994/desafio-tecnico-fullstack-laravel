@@ -1,8 +1,8 @@
 # ARQUITETURA.md — Sistema de Solicitação e Processamento de Reembolsos
 
-> Documento atualizado até a issue `[14] E2E e validação manual` (suíte Pest Browser/Playwright Chromium, fluxos E2E, CI com Chromium e validação manual com Redis/Horizon). As etapas anteriores foram entregues nas issues `[01] Infra base`, `[03] Modelo de dados`, `[05] Domínio puro`, `[07] Policy pt_BR/timezone`, `[08] Padrão visual`, `[10] Núcleo backend, Job e reprocessamento` e `[12] Fluxo HTTP/Inertia de solicitações`.
+> Documento atualizado na entrega final (issue `[15] Entrega final`), consolidando as issues `[01] Infra base`, `[03] Modelo de dados`, `[05] Domínio puro`, `[07] Policy pt_BR/timezone`, `[08] Padrão visual`, `[10] Núcleo backend, Job e reprocessamento`, `[12] Fluxo HTTP/Inertia de solicitações` e `[14] E2E e validação manual`.
 > A aplicação contém a base do starter kit oficial Laravel 12 + React/Inertia (autenticação, dashboard e settings), a infraestrutura PostgreSQL/Redis/Horizon, o ambiente local lerd, o build com code-splitting, a suíte Pest 4 (Unit/Feature) e E2E (Pest Browser/Playwright Chromium), a CI, a camada de dados do domínio de reembolsos, as regras puras de validação/RF04, a Policy de solicitação, a localização pt_BR/timezone, o **núcleo backend** de validação/aplicação/fila e o **fluxo HTTP/Inertia completo** de solicitações.
-> A revisão final de entrega/PR ao upstream fica para a issue `[15]`; os diagramas abaixo distinguem o que já existe do que ainda está planejado.
+> Os diagramas e seções abaixo descrevem o estado final entregue; decisões, rastreabilidade RF01–RF07 e limitações conhecidas estão nas seções 12 e 13.
 
 ## 1. Stack e decisões travadas
 
@@ -24,7 +24,7 @@
 3. **Testes independentes de manifest**: `tests/TestCase.php` chama `$this->withoutVite()` no `setUp()`. Validado com `public/build` removido antes de `php artisan test`; o build foi refeito depois para uso manual.
 4. **PostgreSQL 18 no Compose**: o volume persistente `sail-pgsql` é montado em `/var/lib/postgresql` (mudança do PostgreSQL 18+, cujo `PGDATA` fica em `/var/lib/postgresql/18/docker`). O script `vendor/laravel/sail/database/pgsql/create-testing-database.sql` cria automaticamente o banco `testing` na inicialização do volume.
 5. **Horizon em serviço próprio**: `compose.yaml` tem `laravel.test` (app), `horizon` (mesma imagem/build, comando `php artisan horizon`), `pgsql` (`postgres:18-alpine`), `redis` (`redis:alpine`), com healthchecks e `depends_on` por `condition: service_healthy`. Portas configuráveis por `APP_PORT`, `FORWARD_DB_PORT` e `FORWARD_REDIS_PORT`.
-6. **Sessão em arquivo, cache e fila em Redis**: `.env.example` aprovado preservado com `SESSION_DRIVER=file`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, `REDIS_CLIENT=phpredis`, `DB_CONNECTION=pgsql`, `APP_TIMEZONE=America/Sao_Paulo` e `REIMBURSEMENT_SIMULATE_FAILURE=false`. A fila `redis` é obrigatória no fluxo de processamento futuro; `sync` fica restrito aos testes (`phpunit.xml`).
+6. **Sessão em arquivo, cache e fila em Redis**: `.env.example` aprovado preservado com `SESSION_DRIVER=file`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, `REDIS_CLIENT=phpredis`, `DB_CONNECTION=pgsql`, `APP_TIMEZONE=America/Sao_Paulo` e `REIMBURSEMENT_SIMULATE_FAILURE=false`. A fila `redis` é a configuração de runtime do fluxo de processamento (Redis + Horizon); `sync` fica restrito ao default dos testes (`phpunit.xml`) e os testes de processamento sobrescrevem para `database` com worker real.
 7. **`config/app.php` lê `APP_TIMEZONE`** (padrão `America/Sao_Paulo`), com `APP_LOCALE=pt_BR` e `APP_FAKER_LOCALE=pt_BR` vindos do `.env`.
 8. **Code-splitting real no frontend**: páginas carregadas por `import.meta.glob('./pages/**/*.tsx')` (sem `eager`) e `manualChunks` no `vite.config.ts` separando `react-vendor` e `inertia-vendor`. Nenhum chunk individual passou de 500 kB no build validado (detalhes em `INSTALL.md`), sem aumentar `chunkSizeWarningLimit`.
 9. **Ambiente local lerd versionado** via `.lerd.yaml` (`reembolsos.test`, PHP 8.4, Node 22, Laravel 12, serviços `postgres` + `redis`), mantendo `.lerd.local.yaml` pessoal fora do Git. O `.env.example` continua orientado ao Sail; o `.env` local do lerd não é versionado.
@@ -292,7 +292,7 @@ Todos os enums são backed strings em `app/Enums` com valores estáveis em ingl�
 
 ## 6. Regras puras e validação (issue 05)
 
-Esta issue entregou as regras puras de validação e análise de despesas (RF04), sem acesso ao banco, sem efeitos colaterais e sem `float`. As Actions, Form Requests do wizard, Job/Horizon e telas foram entregues/planejados conforme a issue 10 (seção 9) e as próximas issues; a Policy de `ReimbursementRequest` foi entregue na issue 07 (seção 8).
+Esta issue entregou as regras puras de validação e análise de despesas (RF04), sem acesso ao banco, sem efeitos colaterais e sem `float`. As Actions, Form Requests do wizard, Job/Horizon e telas foram entregues nas issues 10 (seção 9) e 12 (seção 10); a Policy de `ReimbursementRequest` foi entregue na issue 07 (seção 8).
 
 ### 6.1. Validação de CPF com `laravellegends/pt-br-validator`
 
@@ -559,7 +559,37 @@ Todas as rotas ficam em `routes/web.php` dentro de `middleware(['auth', 'verifie
 - Ao final, `.env` local foi restaurado com `REIMBURSEMENT_SIMULATE_FAILURE=false`, Horizon permaneceu ativo e o banco local foi recriado com `migrate:fresh --seed` (2 usuários, 7 solicitações, 0 jobs/failed jobs).
 - Observações: nenhum bug funcional da aplicação foi encontrado na validação manual; foram adicionados apenas `data-test` estáveis nos botões de reprocessar (`retry-request-button`, `confirm-retry-button`). O pin do Playwright e o passo de fechar `stdin` são a única incompatibilidade de ferramenta diagnosticada.
 
-## 12. Fora do escopo desta issue (próxima issue)
+## 12. Design system, tema escuro e acessibilidade
 
-- Revisão final de entrega/PR ao upstream e comentários/checkboxes no GitHub (issue `[15]`).
-- OCR final antes do push e registro de achados (executado pela sessão responsável fora deste agente).
+- **Tema dark padrão**: `HandleAppearance` e `resources/views/app.blade.php` resolvem o cookie `appearance` (`light`, `dark`, `system`; padrão `dark`) e aplicam a classe `dark` antes do primeiro paint; o hook `use-appearance` sincroniza cookie (servidor) e localStorage (cliente/abas), atualiza `color-scheme` e oferece os rótulos pt-BR Claro/Escuro/Sistema. Tokens light/dark em oklch ficam em `resources/css/app.css`; a especificação completa está em `docs/DESIGN_SYSTEM.md`.
+- **Componentes reutilizáveis**: `BrandMark`, `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`, `ExpenseVerdictBadge`, `MoneyText`, `StepIndicator`, `EmptyState`, `PollingIndicator`, `FlashMessage`, `ErrorPage` e primitives shadcn/ui restilizadas, sem biblioteca adicional de UI/estado/i18n.
+- **Acessibilidade e responsividade**: foco visível, `aria-current`, `aria-live` para total/erros/status, `aria-invalid`/`aria-describedby` nos campos, asterisco `aria-hidden` + nota “* Campos obrigatórios”, skip link “Pular para o conteúdo principal”, páginas de erro 403/404/419/500/503 em pt-BR no design system, sidebar em sheet mobile com alvos ≥44 px, cards no mobile no lugar da tabela e respeito a `prefers-reduced-motion`.
+- **Limitação aceita de SSR**: no servidor/hidratação SSR, `system` resolve como `dark` de forma determinística (o servidor não conhece a preferência do SO); o cliente aplica o valor real após hidratar. Documentada em `docs/DESIGN_SYSTEM.md`; sem impacto no SSR inicial das telas entregues (o SSR é desabilitado na suíte E2E).
+
+## 13. Entrega final, rastreabilidade e limitações conhecidas
+
+### 13.1. Rastreabilidade dos requisitos
+
+| Requisito | Implementação principal | Cobertura de testes |
+| --- | --- | --- |
+| RF01 — autenticação e autorização | Starter kit Fortify + `ReimbursementRequestPolicy` + middleware `auth`/`verified`/`can:*` | `Auth/*`, `ReimbursementRequestPolicyTest`, `HttpFlowTest` (IDOR/403/404), `LocalizationTest`, `AuthAndAccessTest` |
+| RF02 — wizard 3 etapas | `form.tsx` (Identificação/Despesas/Revisão), máscaras/validações, `SaveDraft`/`SubmitRequest`, `SaveDraftRequest`/`SubmitRequestRequest` | `FormRequestsTest`, `SaveDraftTest`, `SubmitRequestTest`, `HttpFlowTest`, Vitest de `reimbursement.ts`, `WizardTest` |
+| RF03 — processamento assíncrono | `SubmitRequest`/`RetryRequest` com `afterCommit()`, `ProcessReimbursementRequest`, `ProcessRequest`, Horizon/Redis | `SubmitRequestTest`, `ProcessingJobTest` (fila `database` + worker real), `RetryRequestTest`, `HttpFlowTest`; validação manual Redis/Horizon |
+| RF04 — regras de negócio | `ExpenseAnalyzer` puro (`app/Domain`), `Cpf`, `Money`, `MoneyCast` | `ExpenseAnalyzerTest`, `CpfValidationTest`, `MoneyTest`, `MoneyCastTest`, `ProcessingJobTest`, `HttpFlowTest` |
+| RF05 — situações | `RequestStatus` + transições condicionais/transacionais | `ModelsTest`, `ProcessingJobTest`, `RetryRequestTest`, `HttpFlowTest`, `DetailsAndRetryTest` |
+| RF06 — consulta, filtros, paginação e polling | `index.tsx`/`show.tsx`, `useConditionalPolling`, `ReimbursementRequestController@index/show` | `HttpFlowTest`, Vitest de polling, `ListFiltersPollingTest`, `DetailsAndRetryTest` |
+| RF07 — falhas e reprocessamento | `ProcessingAttempt`, Job com `tries`/`backoff`/`failed()`/`WithoutOverlapping`, `Log::error`, `RetryRequest`, `REIMBURSEMENT_SIMULATE_FAILURE` | `ProcessingJobTest`, `RetryRequestTest`, `HttpFlowTest`, `DetailsAndRetryTest`; reprodução manual em `INSTALL.md` §3.5 |
+
+### 13.2. Estado final validado (issue 15)
+
+- **Gates locais (Docker Compose: `laravel.test`, `horizon`, `pgsql`, `redis`)**: `php artisan test` → 435 testes / 2175 asserções; `composer test:e2e` → 5 testes / 198 asserções em Chromium; `npm run test:unit -- --reporter=dot` → 15 arquivos / 163 testes; `vendor/bin/pint --test` → 115 arquivos PASS; `npm run types:check`, `npm run lint:check`, `npm run format:check`, `npm run build` e `npm run build:ssr` verdes.
+- **CI**: workflow `tests` verde no PR #16 do fork `skay1994` (runner `ubuntu-24.04`, eventos `push` e `pull_request`).
+- **Estado do ambiente local ao final**: Horizon ativo (`Horizon is running.`), banco `laravel` com 2 usuários, 7 solicitações, 13 despesas, 6 tentativas, 0 `jobs` e 0 `failed_jobs`; `.env` com `REIMBURSEMENT_SIMULATE_FAILURE=false`.
+- **Clone limpo**: procedimento e resultado registrados em `INSTALL.md` §9.3.
+
+### 13.3. Limitações conhecidas e itens não concluídos
+
+- **SSR `system` → dark determinístico**: limitação aceita e documentada (seção 12 e `docs/DESIGN_SYSTEM.md`).
+- **E2E sem worker externo**: a suíte `tests/Browser/` usa fila `database`, SSR desabilitado e não sobe worker; o processamento assíncrono real com Redis/Horizon foi validado manualmente via MCP `browse` (relatório local ignorado pelo Git) e é coberto pelos testes de Feature com worker real (`queue:work database --once`).
+- **Playwright fixado em `1.59.1`**: versões mais novas encerram o `run-server` quando o Symfony Process fecha o `stdin`; revisar o pin ao atualizar o `pest-plugin-browser`. O CI fixa `ubuntu-24.04` pela mesma compatibilidade de Chromium.
+- **Funcionalidades não concluídas**: nenhum requisito obrigatório do `README.md` ficou pendente; upload de arquivos e integração com serviços externos estão fora do escopo do desafio.
