@@ -1,0 +1,135 @@
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mockMatchMedia, resetThemeState } from '@/test/setup';
+
+describe('useAppearance', () => {
+    beforeEach(() => {
+        resetThemeState();
+        vi.resetModules();
+    });
+
+    it('sem preferência salva inicia em dark mesmo com o sistema em light', async () => {
+        mockMatchMedia(false);
+
+        const { initializeTheme, useAppearance } =
+            await import('@/hooks/use-appearance');
+
+        initializeTheme();
+
+        expect(document.documentElement).toHaveClass('dark');
+        expect(document.documentElement.style.colorScheme).toBe('dark');
+        expect(window.localStorage.getItem('appearance')).toBe('dark');
+        expect(document.cookie).toContain('appearance=dark');
+
+        const { result } = renderHook(() => useAppearance());
+
+        expect(result.current.appearance).toBe('dark');
+        expect(result.current.resolvedAppearance).toBe('dark');
+    });
+
+    it('respeita a preferência salva em light mesmo com o sistema em dark', async () => {
+        window.localStorage.setItem('appearance', 'light');
+        mockMatchMedia(true);
+
+        const { initializeTheme, useAppearance } =
+            await import('@/hooks/use-appearance');
+
+        initializeTheme();
+
+        expect(document.documentElement).not.toHaveClass('dark');
+        expect(document.documentElement.style.colorScheme).toBe('light');
+        expect(window.localStorage.getItem('appearance')).toBe('light');
+        expect(document.cookie).toContain('appearance=light');
+
+        const { result } = renderHook(() => useAppearance());
+
+        expect(result.current.appearance).toBe('light');
+        expect(result.current.resolvedAppearance).toBe('light');
+    });
+
+    it('usa o cookie appearance como fallback quando não há localStorage', async () => {
+        document.cookie = 'appearance=light;path=/';
+        mockMatchMedia(true);
+
+        const { initializeTheme, useAppearance } =
+            await import('@/hooks/use-appearance');
+
+        initializeTheme();
+
+        expect(window.localStorage.getItem('appearance')).toBe('light');
+        expect(document.documentElement).not.toHaveClass('dark');
+        expect(document.documentElement.style.colorScheme).toBe('light');
+
+        const { result } = renderHook(() => useAppearance());
+
+        expect(result.current.appearance).toBe('light');
+        expect(result.current.resolvedAppearance).toBe('light');
+    });
+
+    it('updateAppearance alterna os temas, persiste e dispara re-render', async () => {
+        mockMatchMedia(true);
+
+        const { initializeTheme, useAppearance } =
+            await import('@/hooks/use-appearance');
+
+        initializeTheme();
+
+        const { result } = renderHook(() => useAppearance());
+
+        expect(result.current.appearance).toBe('dark');
+
+        act(() => {
+            result.current.updateAppearance('light');
+        });
+
+        expect(result.current.appearance).toBe('light');
+        expect(result.current.resolvedAppearance).toBe('light');
+        expect(document.documentElement).not.toHaveClass('dark');
+        expect(document.documentElement.style.colorScheme).toBe('light');
+        expect(window.localStorage.getItem('appearance')).toBe('light');
+        expect(document.cookie).toContain('appearance=light');
+
+        act(() => {
+            result.current.updateAppearance('system');
+        });
+
+        expect(result.current.appearance).toBe('system');
+        expect(result.current.resolvedAppearance).toBe('dark');
+        expect(document.documentElement).toHaveClass('dark');
+        expect(document.documentElement.style.colorScheme).toBe('dark');
+        expect(window.localStorage.getItem('appearance')).toBe('system');
+        expect(document.cookie).toContain('appearance=system');
+
+        act(() => {
+            result.current.updateAppearance('dark');
+        });
+
+        expect(result.current.appearance).toBe('dark');
+        expect(result.current.resolvedAppearance).toBe('dark');
+        expect(document.documentElement).toHaveClass('dark');
+        expect(document.documentElement.style.colorScheme).toBe('dark');
+        expect(window.localStorage.getItem('appearance')).toBe('dark');
+        expect(document.cookie).toContain('appearance=dark');
+    });
+
+    it('system resolve para light quando o sistema prefere light', async () => {
+        mockMatchMedia(false);
+
+        const { initializeTheme, useAppearance } =
+            await import('@/hooks/use-appearance');
+
+        initializeTheme();
+
+        const { result } = renderHook(() => useAppearance());
+
+        act(() => {
+            result.current.updateAppearance('system');
+        });
+
+        expect(result.current.appearance).toBe('system');
+        expect(result.current.resolvedAppearance).toBe('light');
+        expect(document.documentElement).not.toHaveClass('dark');
+        expect(document.documentElement.style.colorScheme).toBe('light');
+        expect(window.localStorage.getItem('appearance')).toBe('system');
+    });
+});
