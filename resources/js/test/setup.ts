@@ -4,30 +4,50 @@ import { afterEach, vi } from 'vitest';
 
 type ChangeListener = (event: MediaQueryListEvent) => void;
 
-let matchMediaMatches = false;
-const matchMediaChangeListeners = new Set<ChangeListener>();
+const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)';
+
+let defaultMatchMediaMatches = false;
+const matchMediaState = new Map<string, boolean>();
+const matchMediaListeners = new Map<string, Set<ChangeListener>>();
+
+const getMatches = (query: string): boolean =>
+    matchMediaState.get(query) ?? defaultMatchMediaMatches;
+
+const listenersFor = (query: string): Set<ChangeListener> => {
+    let listeners = matchMediaListeners.get(query);
+
+    if (!listeners) {
+        listeners = new Set<ChangeListener>();
+        matchMediaListeners.set(query, listeners);
+    }
+
+    return listeners;
+};
 
 export function mockMatchMedia(matches = false): void {
-    matchMediaMatches = matches;
-    matchMediaChangeListeners.clear();
+    defaultMatchMediaMatches = matches;
+    matchMediaState.clear();
+    matchMediaListeners.clear();
 
     Object.defineProperty(window, 'matchMedia', {
         configurable: true,
         writable: true,
         value: vi.fn((query: string) => ({
-            matches: matchMediaMatches,
+            get matches() {
+                return getMatches(query);
+            },
             media: query,
             onchange: null,
-            addListener: vi.fn((listener: ChangeListener) =>
-                matchMediaChangeListeners.add(listener),
-            ),
-            removeListener: vi.fn((listener: ChangeListener) =>
-                matchMediaChangeListeners.delete(listener),
-            ),
+            addListener: vi.fn((listener: ChangeListener) => {
+                listenersFor(query).add(listener);
+            }),
+            removeListener: vi.fn((listener: ChangeListener) => {
+                listenersFor(query).delete(listener);
+            }),
             addEventListener: vi.fn(
                 (type: string, listener: EventListener | null) => {
                     if (type === 'change' && typeof listener === 'function') {
-                        matchMediaChangeListeners.add(
+                        listenersFor(query).add(
                             listener as unknown as ChangeListener,
                         );
                     }
@@ -36,7 +56,7 @@ export function mockMatchMedia(matches = false): void {
             removeEventListener: vi.fn(
                 (type: string, listener: EventListener | null) => {
                     if (type === 'change' && typeof listener === 'function') {
-                        matchMediaChangeListeners.delete(
+                        listenersFor(query).delete(
                             listener as unknown as ChangeListener,
                         );
                     }
@@ -48,14 +68,14 @@ export function mockMatchMedia(matches = false): void {
 }
 
 export function setSystemPrefersDark(matches: boolean): void {
-    matchMediaMatches = matches;
+    matchMediaState.set(SYSTEM_DARK_QUERY, matches);
 
     const event = {
         matches,
-        media: '(prefers-color-scheme: dark)',
+        media: SYSTEM_DARK_QUERY,
     } as MediaQueryListEvent;
 
-    matchMediaChangeListeners.forEach((listener) => listener(event));
+    listenersFor(SYSTEM_DARK_QUERY).forEach((listener) => listener(event));
 }
 
 export function clearCookies(): void {

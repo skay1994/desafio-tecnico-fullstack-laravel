@@ -25,6 +25,29 @@ describe('MoneyText', () => {
         },
     );
 
+    it('arredonda centavos fracionários para inteiro mais próximo', () => {
+        const { container } = render(<MoneyText valueCents={19.99} />);
+
+        const element = container.querySelector('[data-slot="money-text"]');
+
+        expect(normalizeSpaces(element?.textContent)).toBe('R$ 0,20');
+    });
+
+    it.each([
+        [Number.NaN, '—'],
+        [Number.POSITIVE_INFINITY, '—'],
+        [Number.NEGATIVE_INFINITY, '—'],
+    ])(
+        'renderiza %s como travessão em vez de valor inválido',
+        (value, expected) => {
+            const { container } = render(<MoneyText valueCents={value} />);
+
+            const element = container.querySelector('[data-slot="money-text"]');
+
+            expect(normalizeSpaces(element?.textContent)).toBe(expected);
+        },
+    );
+
     it('aplica tamanho, tom, elemento customizado e className', () => {
         const { container } = render(
             <MoneyText

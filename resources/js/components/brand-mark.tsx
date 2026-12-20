@@ -47,7 +47,10 @@ export function ReceiptCheckIcon({
     );
 }
 
-type BrandMarkProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
+type BrandMarkProps = Omit<
+    HTMLAttributes<HTMLSpanElement>,
+    'children' | 'aria-label' | 'aria-hidden'
+> & {
     size?: BrandMarkSize;
     tone?: BrandMarkTone;
     label?: string;
