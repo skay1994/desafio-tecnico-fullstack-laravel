@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    ACTION_ERROR_FALLBACK,
     buildExpensePayload,
     calculateTotalCents,
     formatCpfInput,
@@ -9,7 +10,9 @@ import {
     hasErrorsInValidationScope,
     isExpenseRowEmpty,
     isValidCpf,
+    isValidIsoDate,
     parseBrlToCents,
+    resolveActionError,
     validateExpenseRow,
     validateIdentification,
 } from '@/lib/reimbursement';
@@ -245,9 +248,57 @@ describe('escopo de validação e erros de despesas', () => {
     });
 });
 
+describe('validação real de datas e erros de ação', () => {
+    it.each(['2026-12-10', '2024-02-29', '2000-02-29'])(
+        'aceita data existente %s',
+        (value) => {
+            expect(isValidIsoDate(value)).toBe(true);
+        },
+    );
+
+    it.each([
+        '2026-02-31',
+        '2025-02-29',
+        '1900-02-29',
+        '2026-13-01',
+        '2026-00-10',
+        '2026-04-31',
+        '10/12/2026',
+        '',
+    ])('rejeita data inexistente ou formato inválido %s', (value) => {
+        expect(isValidIsoDate(value)).toBe(false);
+    });
+
+    it('validateExpenseRow rejeita data inexistente', () => {
+        const result = validateExpenseRow({
+            ...baseRow,
+            spent_on: '2026-02-31',
+        });
+
+        expect(result.errors.spent_on).toBe(
+            'O campo data da despesa deve corresponder ao formato Y-m-d.',
+        );
+    });
+
+    it('resolveActionError prioriza status/message e usa fallback', () => {
+        expect(resolveActionError({})).toBeNull();
+        expect(resolveActionError({ status: 'Já enviada.' })).toBe(
+            'Já enviada.',
+        );
+        expect(resolveActionError({ message: 'Falha geral.' })).toBe(
+            'Falha geral.',
+        );
+        expect(
+            resolveActionError({ 'expenses.0.amount': 'Erro de campo.' }),
+        ).toBe(ACTION_ERROR_FALLBACK);
+    });
+});
+
 describe('formatação de datas', () => {
     it('formata datas Y-m-d sem deslocamento de fuso', () => {
         expect(formatDateBr('2026-12-05')).toBe('05/12/2026');
+        expect(formatDateBr('2024-02-29')).toBe('29/02/2024');
+        expect(formatDateBr('2026-02-31')).toBe('—');
         expect(formatDateBr(null)).toBe('—');
         expect(formatDateBr('05/12/2026')).toBe('—');
     });

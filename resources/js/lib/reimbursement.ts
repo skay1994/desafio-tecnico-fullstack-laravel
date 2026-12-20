@@ -57,6 +57,36 @@ export function getExpenseErrorKeys(errors: Record<string, unknown>): string[] {
     return Object.keys(errors).filter(isExpenseErrorKey);
 }
 
+export const ACTION_ERROR_FALLBACK =
+    'Não foi possível concluir a ação. Verifique os campos destacados e tente novamente.';
+
+export function resolveActionError(
+    errors: Record<string, string | undefined>,
+): string | null {
+    const hasErrors = Object.keys(errors).some((key) => Boolean(errors[key]));
+
+    if (!hasErrors) {
+        return null;
+    }
+
+    return errors.status || errors.message || ACTION_ERROR_FALLBACK;
+}
+
+export function isValidIsoDate(value: string): boolean {
+    if (!BR_DATE_PATTERN.test(value)) {
+        return false;
+    }
+
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    return (
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day
+    );
+}
+
 export type ExpenseErrors = Partial<
     Record<keyof ReimbursementExpenseFormData, string>
 >;
@@ -217,7 +247,7 @@ export function validateExpenseRow(
 
     if (row.spent_on.trim() === '') {
         errors.spent_on = 'O campo data da despesa é obrigatório.';
-    } else if (!BR_DATE_PATTERN.test(row.spent_on)) {
+    } else if (!isValidIsoDate(row.spent_on)) {
         errors.spent_on =
             'O campo data da despesa deve corresponder ao formato Y-m-d.';
     }
@@ -281,7 +311,7 @@ export function buildExpensePayload(
 }
 
 export function formatDateBr(value: string | null | undefined): string {
-    if (!value || !BR_DATE_PATTERN.test(value)) {
+    if (!value || !isValidIsoDate(value)) {
         return '—';
     }
 

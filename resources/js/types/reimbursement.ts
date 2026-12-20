@@ -129,7 +129,6 @@ export type ReimbursementFormPageProps = {
     mode: 'create' | 'edit';
     request: ReimbursementRequestDraft | null;
     defaults: ReimbursementFormDefaults;
-    statusOptions: SelectOption[];
     categoryOptions: SelectOption[];
     amountLimitLabel: string;
 };

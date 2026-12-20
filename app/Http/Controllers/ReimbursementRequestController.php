@@ -289,7 +289,6 @@ class ReimbursementRequestController extends Controller
     private function formOptions(): array
     {
         return [
-            'statusOptions' => $this->statusOptions(),
             'categoryOptions' => array_map(
                 fn (ExpenseCategory $category): array => [
                     'value' => $category->value,

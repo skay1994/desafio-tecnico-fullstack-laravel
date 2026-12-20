@@ -324,7 +324,7 @@ test('create renderiza wizard com defaults do usuário, opções e sem id numér
             ->where('request', null)
             ->where('defaults.requester_name', 'Maria Fernanda')
             ->where('defaults.email', 'maria@example.com')
-            ->has('statusOptions', 5)
+            ->missing('statusOptions')
             ->has('categoryOptions', 6)
             ->where('categoryOptions.0.value', 'food')
             ->where('categoryOptions.0.label', 'Alimentação')
