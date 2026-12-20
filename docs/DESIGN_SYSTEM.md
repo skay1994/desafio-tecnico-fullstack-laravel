@@ -79,7 +79,7 @@ Ajustes visuais principais: `button` (40/36/44 px, raio 12, variantes `default/d
 - **Auth (`AuthLayout` → `auth-split-layout.tsx`)**: grid 46/54 em `lg+` com painel de marca petróleo (gradiente radial sutil, `BrandMark` mint, copy em inglês a traduzir na issue de pt_BR) e card de formulário `max-w-[400px]` à direita; no mobile vira faixa de marca compacta no topo + card em coluna única. `title`/`description` existentes continuam vindo das páginas.
 - **Dashboard**: `PageHeader` + `SectionCard` + `EmptyState` neutro; sem placeholders quadriculados e sem dados inventados.
 - **Settings**: `SettingsLayout` com heading, nav lateral (`aria-label="Settings"`, ativo em `bg-primary-soft`) e seções em `SectionCard`; formulários e textos preservados.
-- **Erros**: use `ErrorPage` (sem criar rotas nesta camada) com `BrandMark` e ações apropriadas.
+- **Erros**: `ErrorPage` (sem rotas próprias) é usado por `resources/js/pages/error.tsx`; `bootstrap/app.php` (`withExceptions` → `respond`) renderiza a página Inertia `error` (pt-BR, dark padrão) com o status correto para 403/404/419/500/503 em requisições HTML/Inertia. Requisições JSON/API mantêm a resposta padrão do Laravel. 
 
 ## 6. Acessibilidade
 
