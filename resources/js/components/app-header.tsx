@@ -36,7 +36,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { UserMenuContent } from '@/components/user-menu-content';
-import { useCurrentUrl } from '@/hooks/use-current-url';
+import { isNavItemActive, useCurrentUrl } from '@/hooks/use-current-url';
 import { useInitials } from '@/hooks/use-initials';
 import { cn, toUrl } from '@/lib/utils';
 import { dashboard } from '@/routes';
@@ -79,7 +79,9 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
     const page = usePage();
     const { auth } = page.props;
     const getInitials = useInitials();
-    const { isCurrentOrParentUrl } = useCurrentUrl();
+    const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
+    const isItemActive = (href: NavItem['href']) =>
+        isNavItemActive(href, isCurrentUrl, isCurrentOrParentUrl);
 
     return (
         <>
@@ -126,15 +128,13 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                                                     key={item.title}
                                                     href={item.href}
                                                     aria-current={
-                                                        isCurrentOrParentUrl(
-                                                            item.href,
-                                                        )
+                                                        isItemActive(item.href)
                                                             ? 'page'
                                                             : undefined
                                                     }
                                                     className={cn(
                                                         'flex h-11 items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none',
-                                                        isCurrentOrParentUrl(
+                                                        isItemActive(
                                                             item.href,
                                                         ) &&
                                                             'bg-sidebar-accent font-semibold text-sidebar-accent-foreground',
@@ -199,13 +199,13 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                                         <Link
                                             href={item.href}
                                             aria-current={
-                                                isCurrentOrParentUrl(item.href)
+                                                isItemActive(item.href)
                                                     ? 'page'
                                                     : undefined
                                             }
                                             className={cn(
                                                 navigationMenuTriggerStyle(),
-                                                isCurrentOrParentUrl(item.href)
+                                                isItemActive(item.href)
                                                     ? activeItemStyles
                                                     : null,
                                                 'h-9 cursor-pointer px-3',
@@ -219,7 +219,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                                             )}
                                             {item.title}
                                         </Link>
-                                        {isCurrentOrParentUrl(item.href) && (
+                                        {isItemActive(item.href) && (
                                             <div
                                                 className="absolute bottom-0 left-0 h-0.5 w-full translate-y-px bg-primary"
                                                 aria-hidden="true"

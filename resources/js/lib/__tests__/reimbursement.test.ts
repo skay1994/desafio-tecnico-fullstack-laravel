@@ -9,7 +9,6 @@ import {
     hasErrorsInValidationScope,
     isExpenseRowEmpty,
     isValidCpf,
-    MAX_MONEY_CENTS,
     parseBrlToCents,
     validateExpenseRow,
     validateIdentification,
@@ -47,14 +46,15 @@ describe('parseBrlToCents', () => {
         '10.999',
         '150,123',
         '-10,00',
-        '1.000.000.000,01',
         '999999999999999999999',
     ])('rejeita o formato não positivo ou inválido %s', (input) => {
         expect(parseBrlToCents(input)).toBeNull();
     });
 
-    it('aceita o limite máximo de centavos', () => {
-        expect(parseBrlToCents('1.000.000.000,00')).toBe(MAX_MONEY_CENTS);
+    it('converte valores acima do teto da regra Money para centavos inteiros', () => {
+        expect(parseBrlToCents('1.000.000.000,00')).toBe(100_000_000_000);
+        expect(parseBrlToCents('1.000.000.000,01')).toBe(100_000_000_001);
+        expect(parseBrlToCents('99999999999999999999')).toBeNull();
     });
 });
 

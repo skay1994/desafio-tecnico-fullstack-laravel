@@ -24,8 +24,17 @@ export function useConditionalPolling(
     });
     const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
     const inFlight = useRef(false);
+    const pollingRef = useRef(false);
     const onlyKey = only?.join(',') ?? '';
     const hasOnly = only !== undefined;
+
+    useEffect(() => {
+        pollingRef.current = active && isVisible;
+
+        return () => {
+            pollingRef.current = false;
+        };
+    }, [active, isVisible]);
 
     useEffect(() => {
         if (typeof document === 'undefined') {
@@ -72,7 +81,9 @@ export function useConditionalPolling(
             router.reload({
                 only: onlyValues,
                 onSuccess: () => {
-                    setLastUpdatedAt(new Date());
+                    if (pollingRef.current && !document.hidden) {
+                        setLastUpdatedAt(new Date());
+                    }
                 },
                 onFinish: finishReload,
                 onError: finishReload,
@@ -82,7 +93,6 @@ export function useConditionalPolling(
 
         return () => {
             window.clearInterval(intervalId);
-            inFlight.current = false;
             setLastUpdatedAt(null);
         };
     }, [active, isVisible, intervalMs, onlyKey, hasOnly]);

@@ -165,6 +165,100 @@ describe('useConditionalPolling', () => {
         expect(reloadMock).toHaveBeenCalledTimes(2);
     });
 
+    it('não marca atualizado quando um reload em voo termina após desativar', () => {
+        deferReload = true;
+
+        const { result, rerender } = renderHook(
+            ({ active }: { active: boolean }) =>
+                useConditionalPolling(active, { intervalMs: 1000 }),
+            { initialProps: { active: true } },
+        );
+
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(1);
+
+        rerender({ active: false });
+
+        act(() => {
+            pendingReloadOptions?.onSuccess?.();
+            pendingReloadOptions?.onFinish?.();
+            pendingReloadOptions = null;
+        });
+
+        expect(result.current.lastUpdatedAt).toBeNull();
+        expect(result.current.isPolling).toBe(false);
+    });
+
+    it('não marca atualizado quando um reload em voo termina com a aba oculta', () => {
+        deferReload = true;
+
+        const { result } = renderHook(() =>
+            useConditionalPolling(true, { intervalMs: 1000 }),
+        );
+
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(1);
+
+        setDocumentHidden(true);
+
+        act(() => {
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+
+        act(() => {
+            pendingReloadOptions?.onSuccess?.();
+            pendingReloadOptions?.onFinish?.();
+            pendingReloadOptions = null;
+        });
+
+        expect(result.current.lastUpdatedAt).toBeNull();
+        expect(result.current.isPolling).toBe(false);
+    });
+
+    it('mantém a trava inFlight ao desativar e reativar enquanto o reload não termina', () => {
+        deferReload = true;
+
+        const { rerender } = renderHook(
+            ({ active }: { active: boolean }) =>
+                useConditionalPolling(active, { intervalMs: 1000 }),
+            { initialProps: { active: true } },
+        );
+
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(1);
+
+        rerender({ active: false });
+        rerender({ active: true });
+
+        act(() => {
+            vi.advanceTimersByTime(3000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(1);
+
+        deferReload = false;
+
+        act(() => {
+            pendingReloadOptions?.onFinish?.();
+            pendingReloadOptions = null;
+        });
+
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(2);
+    });
+
     it('pausa quando document.hidden é verdadeiro e retoma ao ficar visível', () => {
         const { result } = renderHook(() =>
             useConditionalPolling(true, { intervalMs: 1000 }),

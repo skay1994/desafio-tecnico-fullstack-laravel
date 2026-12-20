@@ -3,8 +3,6 @@ import type {
     SelectOption,
 } from '@/types/reimbursement';
 
-export const MAX_MONEY_CENTS = 100_000_000_000;
-
 const BR_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -92,11 +90,7 @@ export function parseBrlToCents(value: string): number | null {
         (reaisDigits + decimals.padEnd(2, '0')).replace(/^0+/, '') || '0';
     const cents = Number(centsDigits);
 
-    if (
-        !Number.isSafeInteger(cents) ||
-        !String(centsDigits).match(/^\d+$/) ||
-        cents > MAX_MONEY_CENTS
-    ) {
+    if (!Number.isSafeInteger(cents)) {
         return null;
     }
 
