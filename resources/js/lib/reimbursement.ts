@@ -4,6 +4,9 @@ import type {
 } from '@/types/reimbursement';
 
 const BR_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const BR_DATE_MASK_PATTERN = /^\d{2}\/\d{2}\/\d{4}$/;
+const CPF_MASK_PATTERN = /^\d{3}\.\d{3}\.\d{3}-\d{2}$/;
+const CURRENCY_MASK_PATTERN = /^\d{1,3}(?:\.\d{3})*,\d{2}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type ExpenseFormRow = ReimbursementExpenseFormData & {
@@ -127,6 +130,61 @@ export function parseBrlToCents(value: string): number | null {
     return cents;
 }
 
+export function formatCurrencyInput(value: string): string {
+    const digits = value.replace(/\D/g, '');
+
+    if (digits === '') {
+        return '';
+    }
+
+    const padded = digits.padStart(3, '0');
+    const reais = padded
+        .slice(0, -2)
+        .replace(/^0+(?=\d)/, '')
+        .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const decimals = padded.slice(-2);
+
+    return `${reais || '0'},${decimals}`;
+}
+
+export function formatDateInput(value: string): string {
+    const digits = value.replace(/\D/g, '').slice(0, 8);
+
+    if (digits.length <= 2) {
+        return digits;
+    }
+
+    if (digits.length <= 4) {
+        return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    }
+
+    return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+export function brDateToIso(value: string): string | null {
+    if (!BR_DATE_MASK_PATTERN.test(value)) {
+        return null;
+    }
+
+    const [day, month, year] = value.split('/');
+
+    if (!isValidIsoDate(`${year}-${month}-${day}`)) {
+        return null;
+    }
+
+    return `${year}-${month}-${day}`;
+}
+
+export function isoToBrDate(value: string | null | undefined): string {
+    if (!value || !isValidIsoDate(value)) {
+        return '';
+    }
+
+    const [year, month, day] = value.split('-');
+
+    return `${day}/${month}/${year}`;
+}
+
 export function formatCpfInput(value: string): string {
     const digits = value.replace(/\D/g, '').slice(0, 11);
 
@@ -188,6 +246,8 @@ export function validateIdentification(
 
     if (data.cpf.trim() === '') {
         errors.cpf = 'O campo CPF é obrigatório.';
+    } else if (!CPF_MASK_PATTERN.test(data.cpf)) {
+        errors.cpf = 'O campo CPF deve estar no formato 000.000.000-00.';
     } else if (!isValidCpf(data.cpf)) {
         errors.cpf = 'O campo CPF não é um CPF válido.';
     }
@@ -247,13 +307,17 @@ export function validateExpenseRow(
 
     if (row.spent_on.trim() === '') {
         errors.spent_on = 'O campo data da despesa é obrigatório.';
-    } else if (!isValidIsoDate(row.spent_on)) {
+    } else if (!BR_DATE_MASK_PATTERN.test(row.spent_on)) {
         errors.spent_on =
-            'O campo data da despesa deve corresponder ao formato Y-m-d.';
+            'O campo data da despesa deve estar no formato dd/mm/aaaa.';
+    } else if (brDateToIso(row.spent_on) === null) {
+        errors.spent_on = 'O campo data da despesa deve ser uma data válida.';
     }
 
     if (row.amount.trim() === '') {
         errors.amount = 'O campo valor é obrigatório.';
+    } else if (!CURRENCY_MASK_PATTERN.test(row.amount)) {
+        errors.amount = 'O campo valor deve estar no formato 1.234,56.';
     } else {
         const parsed = parseBrlToCents(row.amount);
 
@@ -303,7 +367,7 @@ export function buildExpensePayload(
         .map((row) => ({
             category: row.category,
             description: row.description,
-            spent_on: row.spent_on,
+            spent_on: brDateToIso(row.spent_on) ?? '',
             amount: row.amount,
             receipt_number: row.receipt_number,
             notes: row.notes,

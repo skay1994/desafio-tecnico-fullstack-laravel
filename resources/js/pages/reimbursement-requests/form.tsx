@@ -47,11 +47,13 @@ import {
     buildExpensePayload,
     calculateTotalCents,
     formatCpfInput,
-    formatDateBr,
+    formatCurrencyInput,
+    formatDateInput,
     getExpenseErrorKeys,
     hasErrorsInValidationScope,
     IDENTIFICATION_FIELDS,
     isExpenseRowEmpty,
+    isoToBrDate,
     labelForOption,
     resolveActionError,
     validateExpenseRow,
@@ -125,8 +127,8 @@ function initialExpenseRows(
             key: expense.uuid ?? `expense-${index}`,
             category: expense.category,
             description: expense.description,
-            spent_on: expense.spent_on ?? '',
-            amount: expense.amount,
+            spent_on: isoToBrDate(expense.spent_on),
+            amount: formatCurrencyInput(expense.amount),
             receipt_number: expense.receipt_number,
             notes: expense.notes ?? '',
         }));
@@ -716,17 +718,12 @@ export default function ReimbursementRequestForm({
                                             onChange={(event) =>
                                                 updateField(
                                                     'cpf',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            onBlur={(event) =>
-                                                updateField(
-                                                    'cpf',
                                                     formatCpfInput(
                                                         event.target.value,
                                                     ),
                                                 )
                                             }
+                                            maxLength={14}
                                             inputMode="numeric"
                                             autoComplete="off"
                                             autoCorrect="off"
@@ -1146,7 +1143,7 @@ export default function ReimbursementRequestForm({
                                                                         </Label>
                                                                         <Input
                                                                             id={`expense-${expense.key}-spent-on`}
-                                                                            type="date"
+                                                                            type="text"
                                                                             name={`expenses[${index}][spent_on]`}
                                                                             value={
                                                                                 expense.spent_on
@@ -1157,10 +1154,18 @@ export default function ReimbursementRequestForm({
                                                                                 updateExpenseField(
                                                                                     expense.key,
                                                                                     'spent_on',
-                                                                                    event
-                                                                                        .target
-                                                                                        .value,
+                                                                                    formatDateInput(
+                                                                                        event
+                                                                                            .target
+                                                                                            .value,
+                                                                                    ),
                                                                                 )
+                                                                            }
+                                                                            inputMode="numeric"
+                                                                            autoComplete="off"
+                                                                            placeholder="dd/mm/aaaa"
+                                                                            maxLength={
+                                                                                10
                                                                             }
                                                                             required
                                                                             aria-invalid={
@@ -1246,14 +1251,19 @@ export default function ReimbursementRequestForm({
                                                                                 updateExpenseField(
                                                                                     expense.key,
                                                                                     'amount',
-                                                                                    event
-                                                                                        .target
-                                                                                        .value,
+                                                                                    formatCurrencyInput(
+                                                                                        event
+                                                                                            .target
+                                                                                            .value,
+                                                                                    ),
                                                                                 )
                                                                             }
-                                                                            inputMode="decimal"
+                                                                            inputMode="numeric"
                                                                             autoComplete="off"
                                                                             placeholder="0,00"
+                                                                            maxLength={
+                                                                                16
+                                                                            }
                                                                             required
                                                                             aria-invalid={
                                                                                 amountError
@@ -1504,9 +1514,8 @@ export default function ReimbursementRequestForm({
                                                                     expense.category,
                                                                 )}{' '}
                                                                 ·{' '}
-                                                                {formatDateBr(
-                                                                    expense.spent_on,
-                                                                )}{' '}
+                                                                {expense.spent_on ||
+                                                                    '—'}{' '}
                                                                 · Comprovante{' '}
                                                                 {
                                                                     expense.receipt_number

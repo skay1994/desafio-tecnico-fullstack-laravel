@@ -416,7 +416,7 @@ test('store permite salvar rascunho sem despesas', function () {
     $user = User::factory()->create();
 
     $response = $this->actingAs($user)->post(route('reimbursement-requests.store'), hfrPayload([], [
-        'cpf' => '52998224725',
+        'cpf' => '529.982.247-25',
     ]));
 
     $draft = $user->reimbursementRequests()->firstOrFail();

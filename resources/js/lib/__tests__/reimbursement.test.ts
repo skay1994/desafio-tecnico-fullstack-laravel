@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
     ACTION_ERROR_FALLBACK,
+    brDateToIso,
     buildExpensePayload,
     calculateTotalCents,
     formatCpfInput,
+    formatCurrencyInput,
     formatDateBr,
+    formatDateInput,
     formatDateTimeBr,
     getExpenseErrorKeys,
     hasErrorsInValidationScope,
     isExpenseRowEmpty,
+    isoToBrDate,
     isValidCpf,
     isValidIsoDate,
     parseBrlToCents,
@@ -22,7 +26,7 @@ const baseRow: ExpenseFormRow = {
     key: 'row-1',
     category: 'food',
     description: 'Almoço',
-    spent_on: '2026-12-10',
+    spent_on: '10/12/2026',
     amount: '150,00',
     receipt_number: 'REC-001',
     notes: '',
@@ -58,6 +62,44 @@ describe('parseBrlToCents', () => {
         expect(parseBrlToCents('1.000.000.000,00')).toBe(100_000_000_000);
         expect(parseBrlToCents('1.000.000.000,01')).toBe(100_000_000_001);
         expect(parseBrlToCents('99999999999999999999')).toBeNull();
+    });
+});
+
+describe('máscaras de entrada', () => {
+    it.each([
+        ['', ''],
+        ['1', '0,01'],
+        ['12', '0,12'],
+        ['123', '1,23'],
+        ['12345', '123,45'],
+        ['123456', '1.234,56'],
+        ['R$ 1.234,56', '1.234,56'],
+        ['000', '0,00'],
+    ])('formata moeda digitada %s como %s', (input, expected) => {
+        expect(formatCurrencyInput(input)).toBe(expected);
+    });
+
+    it.each([
+        ['', ''],
+        ['1', '1'],
+        ['12', '12'],
+        ['123', '12/3'],
+        ['3112', '31/12'],
+        ['31122026', '31/12/2026'],
+        ['311220269999', '31/12/2026'],
+    ])('formata data digitada %s como %s', (input, expected) => {
+        expect(formatDateInput(input)).toBe(expected);
+    });
+
+    it('converte data mascarada em ISO e ISO em data mascarada', () => {
+        expect(brDateToIso('10/12/2026')).toBe('2026-12-10');
+        expect(brDateToIso('29/02/2024')).toBe('2024-02-29');
+        expect(brDateToIso('31/02/2026')).toBeNull();
+        expect(brDateToIso('2026-12-10')).toBeNull();
+        expect(brDateToIso('1/2/2026')).toBeNull();
+        expect(isoToBrDate('2026-12-10')).toBe('10/12/2026');
+        expect(isoToBrDate('2026-02-31')).toBe('');
+        expect(isoToBrDate(null)).toBe('');
     });
 });
 
@@ -98,6 +140,20 @@ describe('CPF e identificação', () => {
             department: 'O campo departamento é obrigatório.',
             justification: 'O campo justificativa é obrigatório.',
         });
+    });
+
+    it('rejeita CPF sem máscara exigindo o formato 000.000.000-00', () => {
+        const errors = validateIdentification({
+            requester_name: 'Maria Souza',
+            cpf: '52998224725',
+            email: 'maria@example.com',
+            department: 'Financeiro',
+            justification: 'Viagem a trabalho.',
+        });
+
+        expect(errors.cpf).toBe(
+            'O campo CPF deve estar no formato 000.000.000-00.',
+        );
     });
 
     it('aceita identificação válida', () => {
@@ -153,6 +209,34 @@ describe('despesas do wizard', () => {
             amount: 'O campo valor deve ser maior que zero.',
             receipt_number: 'O campo número do comprovante é obrigatório.',
         });
+    });
+
+    it.each(['1234', '150,5', '150', '1,234.56', '10.999'])(
+        'rejeita valor sem a máscara canônica %s',
+        (amount) => {
+            const result = validateExpenseRow({ ...baseRow, amount });
+
+            expect(result.errors.amount).toBe(
+                'O campo valor deve estar no formato 1.234,56.',
+            );
+            expect(result.amountCents).toBeNull();
+        },
+    );
+
+    it.each([
+        [
+            '2026-12-10',
+            'O campo data da despesa deve estar no formato dd/mm/aaaa.',
+        ],
+        ['31/02/2026', 'O campo data da despesa deve ser uma data válida.'],
+        ['29/02/2025', 'O campo data da despesa deve ser uma data válida.'],
+    ])('rejeita data inválida %s com mensagem pt-BR', (spentOn, message) => {
+        const result = validateExpenseRow({
+            ...baseRow,
+            spent_on: spentOn,
+        });
+
+        expect(result.errors.spent_on).toBe(message);
     });
 
     it('soma somente despesas válidas em centavos inteiros', () => {
@@ -269,14 +353,21 @@ describe('validação real de datas e erros de ação', () => {
         expect(isValidIsoDate(value)).toBe(false);
     });
 
-    it('validateExpenseRow rejeita data inexistente', () => {
-        const result = validateExpenseRow({
+    it('validateExpenseRow exige data mascarada e existente', () => {
+        const isoResult = validateExpenseRow({
             ...baseRow,
-            spent_on: '2026-02-31',
+            spent_on: '2026-12-10',
+        });
+        const impossibleResult = validateExpenseRow({
+            ...baseRow,
+            spent_on: '31/02/2026',
         });
 
-        expect(result.errors.spent_on).toBe(
-            'O campo data da despesa deve corresponder ao formato Y-m-d.',
+        expect(isoResult.errors.spent_on).toBe(
+            'O campo data da despesa deve estar no formato dd/mm/aaaa.',
+        );
+        expect(impossibleResult.errors.spent_on).toBe(
+            'O campo data da despesa deve ser uma data válida.',
         );
     });
 
