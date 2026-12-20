@@ -275,7 +275,7 @@ Nunca commite `.env`, `.lerd.local.yaml`, `vendor/`, `node_modules/`, `public/bu
 - Testes do fluxo HTTP/Inertia (issue 12):
   - `HttpFlowTest.php`: convidado (rotas `auth`), listagem isolada por usuário com ordenação estável/filtros/período/combinações/query string/paginação/props sem `id`, create/edit e defaults/rascunho (`amountLimitLabel`), store/update/submit com erros pt-BR e flashes, negações IDOR/não-rascunho sem alterar dados, aceite de despesas RF04 no submit, show completo/motivos/tentativas/erro sanitizado/404, retry dono+failed/negações/duplicidade, dispatch com `Queue::fake()`/`Queue::assertPushed` e fluxo HTTP real com fila `database` + worker (`submit → processed → failed → retry → processed`);
   - Vitest: `resources/js/lib/__tests__/reimbursement.test.ts`, `resources/js/hooks/__tests__/use-conditional-polling.test.tsx` e `resources/js/components/__tests__/flash-message.test.tsx` (além da suíte existente).
-- Total validado no estado atual: **430 testes / 2166 asserções** Pest em PostgreSQL e **120 testes Vitest** verdes.
+- Total validado no estado atual: **430 testes / 2166 asserções** Pest em PostgreSQL e **121 testes Vitest** verdes.
 - `tests/TestCase.php` aplica `$this->withoutVite()` no `setUp()`, então `php artisan test` não depende de `public/build` existir.
 - Formatação PHP: `vendor/bin/pint --test` (preset `laravel`).
 - Para validar banco/seeders manualmente no PostgreSQL local:

@@ -1,13 +1,31 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const reloadMock = vi.fn((options?: { onSuccess?: () => void }) => {
+type ReloadOptionsMock = {
+    only?: string[];
+    onSuccess?: () => void;
+    onFinish?: () => void;
+    onError?: () => void;
+    onCancel?: () => void;
+};
+
+let deferReload = false;
+let pendingReloadOptions: ReloadOptionsMock | null = null;
+
+const reloadMock = vi.fn((options?: ReloadOptionsMock) => {
+    if (deferReload) {
+        pendingReloadOptions = options ?? null;
+
+        return;
+    }
+
     options?.onSuccess?.();
+    options?.onFinish?.();
 });
 
 vi.mock('@inertiajs/react', () => ({
     router: {
-        reload: (options?: { onSuccess?: () => void }) => reloadMock(options),
+        reload: (options?: ReloadOptionsMock) => reloadMock(options),
     },
 }));
 
@@ -24,6 +42,8 @@ describe('useConditionalPolling', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         reloadMock.mockClear();
+        deferReload = false;
+        pendingReloadOptions = null;
         setDocumentHidden(false);
     });
 
@@ -104,6 +124,45 @@ describe('useConditionalPolling', () => {
         expect(reloadMock).toHaveBeenLastCalledWith(
             expect.objectContaining({ only: ['request'] }),
         );
+    });
+
+    it('ignora ticks durante uma visita em andamento e retoma após o onFinish', () => {
+        deferReload = true;
+
+        const { result } = renderHook(() =>
+            useConditionalPolling(true, { intervalMs: 1000 }),
+        );
+
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(1);
+        expect(pendingReloadOptions).not.toBeNull();
+        expect(result.current.lastUpdatedAt).toBeNull();
+
+        act(() => {
+            vi.advanceTimersByTime(3000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(1);
+        expect(result.current.lastUpdatedAt).toBeNull();
+
+        act(() => {
+            pendingReloadOptions?.onSuccess?.();
+            pendingReloadOptions?.onFinish?.();
+            pendingReloadOptions = null;
+        });
+
+        expect(result.current.lastUpdatedAt).toBeInstanceOf(Date);
+
+        deferReload = false;
+
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(2);
     });
 
     it('pausa quando document.hidden é verdadeiro e retoma ao ficar visível', () => {

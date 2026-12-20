@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type Options = {
     only?: string[];
@@ -23,6 +23,7 @@ export function useConditionalPolling(
         return !document.hidden;
     });
     const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+    const inFlight = useRef(false);
     const onlyKey = only?.join(',') ?? '';
     const hasOnly = only !== undefined;
 
@@ -52,7 +53,7 @@ export function useConditionalPolling(
         }
 
         const intervalId = window.setInterval(() => {
-            if (document.hidden) {
+            if (document.hidden || inFlight.current) {
                 return;
             }
 
@@ -62,16 +63,26 @@ export function useConditionalPolling(
                 onlyValues = onlyKey === '' ? [] : onlyKey.split(',');
             }
 
+            const finishReload = () => {
+                inFlight.current = false;
+            };
+
+            inFlight.current = true;
+
             router.reload({
                 only: onlyValues,
                 onSuccess: () => {
                     setLastUpdatedAt(new Date());
                 },
+                onFinish: finishReload,
+                onError: finishReload,
+                onCancel: finishReload,
             });
         }, intervalMs);
 
         return () => {
             window.clearInterval(intervalId);
+            inFlight.current = false;
             setLastUpdatedAt(null);
         };
     }, [active, isVisible, intervalMs, onlyKey, hasOnly]);
