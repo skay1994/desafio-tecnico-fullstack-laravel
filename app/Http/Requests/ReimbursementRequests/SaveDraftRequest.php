@@ -22,6 +22,10 @@ class SaveDraftRequest extends FormRequest
      */
     public function rules(): array
     {
+        // Na revisão (etapa 3) o wizard exige ao menos uma despesa válida;
+        // etapas 1/2 e rascunho manual (sem step) seguem aceitando vazio.
+        $requiresExpense = in_array($this->input('step'), [3, '3'], true);
+
         return [
             'step' => ['sometimes', 'nullable', 'integer', 'between:1,3'],
 
@@ -31,7 +35,9 @@ class SaveDraftRequest extends FormRequest
             'department' => ['bail', 'required', 'string', 'max:255'],
             'justification' => ['bail', 'required', 'string', 'max:2000'],
 
-            'expenses' => ['sometimes', 'nullable', 'array'],
+            'expenses' => $requiresExpense
+                ? ['bail', 'required', 'array', 'min:1']
+                : ['sometimes', 'nullable', 'array'],
             'expenses.*' => ['array'],
             'expenses.*.category' => ['bail', 'required', 'string', Rule::enum(ExpenseCategory::class)],
             'expenses.*.description' => ['bail', 'required', 'string', 'max:255'],

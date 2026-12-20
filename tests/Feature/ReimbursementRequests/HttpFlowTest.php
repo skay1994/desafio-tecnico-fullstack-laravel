@@ -502,6 +502,79 @@ test('store permite salvar rascunho sem despesas', function () {
         ->and($draft->expenses)->toHaveCount(0);
 });
 
+test('store aceita etapa 2 sem despesas mas rejeita etapa 3 vazia sem criar rascunho', function () {
+    $user = User::factory()->create();
+
+    $stepTwo = $this->actingAs($user)->post(route('reimbursement-requests.store'), [
+        ...hfrPayload([]),
+        'step' => 2,
+    ]);
+
+    $draft = $user->reimbursementRequests()->firstOrFail();
+
+    $stepTwo->assertRedirect(route('reimbursement-requests.edit', [
+        'reimbursementRequest' => $draft->uuid,
+        'step' => 2,
+    ]));
+    expect($draft->expenses)->toHaveCount(0);
+
+    $before = ReimbursementRequest::query()->count();
+
+    foreach ([
+        'lista vazia' => [...hfrPayload([]), 'step' => 3],
+        'despesas ausentes' => [...hfrIdentification(), 'step' => 3],
+        'despesas nulas' => [...hfrIdentification(), 'expenses' => null, 'step' => 3],
+    ] as $payload) {
+        $this->actingAs($user)
+            ->from(route('reimbursement-requests.create'))
+            ->post(route('reimbursement-requests.store'), $payload)
+            ->assertRedirect(route('reimbursement-requests.create'))
+            ->assertSessionHasErrors([
+                'expenses' => 'O campo despesas é obrigatório.',
+            ]);
+    }
+
+    expect(ReimbursementRequest::query()->count())->toBe($before);
+});
+
+test('update rejeita etapa 3 sem despesas sem alterar o rascunho', function () {
+    $owner = User::factory()->create();
+    $draft = hfrCreateDraft($owner, [
+        'requester_name' => 'Nome Original',
+        'cpf' => '52998224725',
+        'email' => 'original@example.com',
+        'department' => 'Comercial',
+        'justification' => 'Justificativa original.',
+    ], [[
+        'category' => 'food',
+        'description' => 'Despesa original',
+        'spent_on' => '2026-12-01',
+        'amount' => '150,00',
+        'receipt_number' => 'REC-ORIGINAL',
+        'notes' => null,
+    ]]);
+
+    foreach ([
+        'lista vazia' => hfrPayload([], ['step' => 3, 'requester_name' => 'Nome Alterado']),
+        'despesas ausentes' => [...hfrIdentification(['requester_name' => 'Nome Alterado']), 'step' => 3],
+    ] as $payload) {
+        $this->actingAs($owner)
+            ->from(route('reimbursement-requests.edit', $draft->uuid))
+            ->put(route('reimbursement-requests.update', $draft->uuid), $payload)
+            ->assertRedirect(route('reimbursement-requests.edit', $draft->uuid))
+            ->assertSessionHasErrors([
+                'expenses' => 'O campo despesas é obrigatório.',
+            ]);
+    }
+
+    $fresh = $draft->fresh()->load('expenses');
+
+    expect($fresh->requester_name)->toBe('Nome Original')
+        ->and($fresh->total_requested_cents)->toBe(15000)
+        ->and($fresh->expenses)->toHaveCount(1)
+        ->and($fresh->expenses->first()->receipt_number)->toBe('REC-ORIGINAL');
+});
+
 test('store valida dados no servidor com erros pt-BR e não cria rascunho', function () {
     $user = User::factory()->create();
 
