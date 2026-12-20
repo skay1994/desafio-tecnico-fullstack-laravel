@@ -329,8 +329,83 @@ test('create renderiza wizard com defaults do usuário, opções e sem id numér
             ->where('categoryOptions.0.value', 'food')
             ->where('categoryOptions.0.label', 'Alimentação')
             ->where('amountLimitLabel', 'R$ 500,00')
+            ->where('step', 1)
             ->missing('defaults.id')
         );
+});
+
+test('create e edit restauram a etapa do wizard pela query string com fallback para a primeira', function () {
+    $owner = User::factory()->create();
+    $draft = hfrCreateDraft($owner);
+
+    $this->actingAs($owner)
+        ->get(route('reimbursement-requests.create', ['step' => 3]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('reimbursement-requests/form')
+            ->where('step', 3)
+        );
+
+    $this->actingAs($owner)
+        ->get(route('reimbursement-requests.edit', ['reimbursementRequest' => $draft->uuid, 'step' => 2]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('reimbursement-requests/form')
+            ->where('mode', 'edit')
+            ->where('step', 2)
+        );
+
+    foreach (['0', '4', 'abc', '2abc'] as $invalidStep) {
+        $this->actingAs($owner)
+            ->get(route('reimbursement-requests.edit', ['reimbursementRequest' => $draft->uuid, 'step' => $invalidStep]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('step', 1));
+    }
+});
+
+test('store e update preservam a etapa atual no redirect de retorno ao rascunho', function () {
+    $owner = User::factory()->create();
+
+    $store = $this->actingAs($owner)->post(route('reimbursement-requests.store'), [
+        ...hfrPayload(),
+        'step' => 2,
+    ]);
+
+    $draft = $owner->reimbursementRequests()->firstOrFail();
+
+    $store->assertRedirect(route('reimbursement-requests.edit', [
+        'reimbursementRequest' => $draft->uuid,
+        'step' => 2,
+    ]));
+
+    $update = $this->actingAs($owner)->put(route('reimbursement-requests.update', $draft->uuid), [
+        ...hfrPayload([hfrExpense()]),
+        'step' => 3,
+    ]);
+
+    $update->assertRedirect(route('reimbursement-requests.edit', [
+        'reimbursementRequest' => $draft->uuid,
+        'step' => 3,
+    ]));
+
+    $withoutStep = $this->actingAs($owner)->put(route('reimbursement-requests.update', $draft->uuid), hfrPayload([hfrExpense()]));
+
+    $withoutStep->assertRedirect(route('reimbursement-requests.edit', $draft->uuid));
+});
+
+test('store rejeita etapa inválida com mensagem pt-BR e não cria rascunho', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->from(route('reimbursement-requests.create'))
+        ->post(route('reimbursement-requests.store'), [
+            ...hfrPayload(),
+            'step' => 4,
+        ])
+        ->assertRedirect(route('reimbursement-requests.create'))
+        ->assertSessionHasErrors(['step' => 'O campo etapa deve estar entre 1 e 3.']);
+
+    expect(ReimbursementRequest::query()->count())->toBe(0);
 });
 
 test('edit renderiza rascunho com despesas, valores BR e enums', function () {
@@ -389,6 +464,7 @@ test('edit renderiza rascunho com despesas, valores BR e enums', function () {
             ->missing('request.expenses.0.id')
             ->has('categoryOptions', 6)
             ->where('amountLimitLabel', 'R$ 500,00')
+            ->where('step', 1)
         );
 });
 

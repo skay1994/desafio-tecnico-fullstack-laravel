@@ -60,6 +60,18 @@ test('SaveDraftRequest aceita identificação válida e despesas opcionais', fun
         ->and($validator->passes())->toBeTrue();
 })->with('payloads válidos de rascunho');
 
+test('SaveDraftRequest aceita etapa opcional do wizard entre 1 e 3', function () {
+    foreach ([1, 2, 3] as $step) {
+        expect(frValidate(new SaveDraftRequest, frIdentification(['step' => $step]))->passes())->toBeTrue();
+    }
+
+    $invalidRange = frValidate(new SaveDraftRequest, frIdentification(['step' => 4]));
+    $invalidType = frValidate(new SaveDraftRequest, frIdentification(['step' => 'abc']));
+
+    expect($invalidRange->errors()->first('step'))->toBe('O campo etapa deve estar entre 1 e 3.')
+        ->and($invalidType->errors()->first('step'))->toBe('O campo etapa deve ser um número inteiro.');
+});
+
 test('SaveDraftRequest exige todos os campos de identificação', function () {
     $validator = frValidate(new SaveDraftRequest, []);
     $errors = $validator->errors();
