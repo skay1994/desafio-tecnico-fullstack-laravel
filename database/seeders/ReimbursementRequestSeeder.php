@@ -378,7 +378,7 @@ class ReimbursementRequestSeeder extends Seeder
             $query->where($column, $value);
         }
 
-        $request = $query->first() ?? new ReimbursementRequest();
+        $request = $query->first() ?? new ReimbursementRequest;
 
         $request->forceFill([
             'user_id' => $user->uuid,
@@ -397,7 +397,7 @@ class ReimbursementRequestSeeder extends Seeder
         $expense = Expense::query()
             ->where('reimbursement_request_id', $request->uuid)
             ->where('description', $attributes['description'])
-            ->first() ?? new Expense();
+            ->first() ?? new Expense;
 
         $expense->forceFill([
             'reimbursement_request_id' => $request->uuid,
@@ -415,7 +415,7 @@ class ReimbursementRequestSeeder extends Seeder
         $model = ProcessingAttempt::query()
             ->where('reimbursement_request_id', $request->uuid)
             ->where('attempt', $attempt)
-            ->first() ?? new ProcessingAttempt();
+            ->first() ?? new ProcessingAttempt;
 
         $model->forceFill([
             'reimbursement_request_id' => $request->uuid,

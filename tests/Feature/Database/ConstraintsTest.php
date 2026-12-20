@@ -263,7 +263,7 @@ test('tentativa é criada com status running e cast de enum', function () {
 
 test('schema contém índices e colunas esperados', function () {
     $indexes = collect(DB::select(
-        "select indexname from pg_indexes where schemaname = current_schema()"
+        'select indexname from pg_indexes where schemaname = current_schema()'
     ))->pluck('indexname')->all();
 
     expect($indexes)->toContain(
