@@ -48,8 +48,8 @@ test('fluxo de autenticação e isolamento de acesso entre usuários demo', func
         ->assertSee('Falhas')
         ->assertSee('Total solicitado')
         ->assertSee('Últimas solicitações')
-        ->assertSee('REQ-2026-0003')
-        ->assertSee('REQ-2026-0001')
+        ->assertSee('REQ-2026-0013')
+        ->assertSee('REQ-2026-0010')
         ->click('Solicitações')
         ->assertPathIs('/reimbursement-requests')
         ->assertSee('REQ-2026-0001');

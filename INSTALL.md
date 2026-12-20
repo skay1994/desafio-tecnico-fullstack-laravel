@@ -90,15 +90,16 @@ Abra `http://reembolsos.test` (ou o domínio mostrado por `lerd sites`).
 
 | Nome | E-mail | Senha | Observação |
 | --- | --- | --- | --- |
-| Maria Fernanda Lima | `demo@example.com` | `password` | usuário principal com 5 solicitações de demonstração |
-| João Pedro Almeida | `outro@example.com` | `password` | segundo usuário com 2 solicitações, para provar isolamento |
+| Maria Fernanda Lima | `demo@example.com` | `password` | usuário principal com 15 solicitações de demonstração (3 em cada situação) |
+| João Pedro Almeida | `outro@example.com` | `password` | segundo usuário com 15 solicitações (3 em cada situação), para provar isolamento |
 
-Os dados criados por `DatabaseSeeder` → `DemoUserSeeder` + `ReimbursementRequestSeeder` são fictícios e idempotentes: executar `php artisan db:seed` novamente não duplica registros. Cenários criados:
-- rascunho incompleto (sem despesas) e rascunho completo com despesas;
-- solicitação processada com o exemplo do README (150+250+700+250 → total 1.350,00; aprovado 650,00; reprovado 700,00; 3 aprovadas/1 reprovada);
-- solicitação processada com os 3 motivos de reprovação (valor acima do limite, data posterior ao processamento, comprovante repetido);
-- solicitação em falha com 3 tentativas de processamento registradas;
-- solicitações do segundo usuário (`outro@example.com`) para isolamento.
+Os dados criados por `DatabaseSeeder` → `DemoUserSeeder` + `ReimbursementRequestSeeder` são fictícios e idempotentes: executar `php artisan db:seed` novamente não duplica registros. Cada usuário demo possui **15 solicitações** (3 em cada situação: rascunho, aguardando processamento, processando, processada e falha), com protocolos únicos `REQ-2026-0001`..`REQ-2026-0024` e datas `created_at`/`updated_at` variadas entre novembro e dezembro de 2026 (cada situação tem cenários nos dois meses), permitindo testar os filtros de situação e período (`from`/`to`) da listagem. Cenários criados:
+- 3 rascunhos por usuário (incompleto sem despesas, completo com despesas e adicional com despesas), sem protocolo/submissão;
+- 3 solicitações pendentes por usuário (`REQ-2026-0005`..`0007` no demo e `REQ-2026-0014`..`0016` no outro), com despesas sem resultado e sem tentativas;
+- 3 solicitações em processamento por usuário (`REQ-2026-0008`..`0010` no demo e `REQ-2026-0017`..`0019` no outro), com tentativa `running` e despesas sem resultado;
+- 3 solicitações processadas por usuário: no demo, o exemplo do README (`REQ-2026-0001`: 150+250+700+250 → total 1.350,00; aprovado 650,00; reprovado 700,00; 3 aprovadas/1 reprovada), os 3 motivos de reprovação (`REQ-2026-0002`: valor acima do limite, data posterior ao processamento, comprovante repetido) e um cenário misto (`REQ-2026-0011`); no outro, `REQ-2026-0004`, `0020` e `0021`;
+- 3 solicitações em falha por usuário (`REQ-2026-0003`, `0012` e `0013` no demo; `REQ-2026-0022`..`0024` no outro), cada uma com 3 tentativas `failed` registradas e despesas sem resultado;
+- totais/contagens sempre coerentes com as despesas em centavos (sem float), CPFs fictícios válidos e nenhum dado real. No total: 30 solicitações, 53 despesas e 30 tentativas (6 `succeeded`, 6 `running` e 18 `failed`).
 
 Worker/Horizon local (fila `redis`):
 
@@ -287,7 +288,7 @@ Nunca commite `.env`, `.lerd.local.yaml`, `vendor/`, `node_modules/`, `public/bu
   - `tests/Unit/MoneyCastTest.php`: `format`/`parse`, round-trip, formatos aceitos/rejeitados, prefixo `R$`, milhar, centavos, negativo, limite `bigint` e precisão inteira sem float;
   - `tests/Feature/Database/ConstraintsTest.php`: CHECKs de CPF/`amount_cents`/totais/contagens/status/result, `protocol` único, FK `RESTRICT`/`CASCADE`, `UNIQUE (reimbursement_request_id, attempt)` e índices/colunas esperados;
   - `tests/Feature/Models/ModelsTest.php`: UUIDv7 como chave, `id` interno não exposto, relacionamentos, casts de enums/datas/money, fillable bloqueando campos sensíveis e estados das factories;
-  - `tests/Feature/ReimbursementRequestSeederTest.php`: cenários dos seeders, isolamento entre usuários, idempotência e login com credenciais demo.
+  - `tests/Feature/ReimbursementRequestSeederTest.php`: cenários dos seeders (3+ solicitações por situação para cada usuário demo, datas em novembro/dezembro, protocolos únicos, coerência de totais/contagens), filtros HTTP de situação/período sobre o seed, isolamento entre usuários, idempotência e login com credenciais demo.
 - Testes do núcleo backend de solicitações (issue 10), em `tests/Feature/ReimbursementRequests/`:
   - `FormRequestsTest.php`: regras/atributos pt-BR de `SaveDraftRequest` e `SubmitRequestRequest`, CPF mascarado obrigatório, `Money` + máscara canônica `1.234,56`, enum, data `Y-m-d` e RF04 não bloqueando a submissão;
   - `SaveDraftTest.php`: criação/atualização de rascunho, normalização de CPF, recálculo de total, substituição atômica de despesas, Policy e mass assignment;
@@ -305,7 +306,7 @@ Nunca commite `.env`, `.lerd.local.yaml`, `vendor/`, `node_modules/`, `public/bu
   - `DetailsAndRetryTest.php`: solicitação processada com totais/resultados/motivos, solicitação em falha com histórico sanitizado de tentativas, diálogo e ação “Reprocessar” (`failed → pending`) e bloqueio 403 de outro usuário;
   - `ErrorsAndResponsiveTest.php`: 404 no design system (pt-BR, dark, skip link “Pular para o conteúdo principal”) e navegação mobile 375 px com sidebar sheet sem overflow horizontal.
   - Estado validado: **5 testes E2E / 228 asserções** em Chromium; `composer test:e2e` (após `npm run build`).
-- Total validado no estado atual: **444 testes / 2368 asserções** Pest em PostgreSQL (`Unit`+`Feature`, sem Browser) e **177 testes Vitest** verdes, além dos 5 fluxos E2E.
+- Total validado no estado atual: **449 testes / 3467 asserções** Pest em PostgreSQL (`Unit`+`Feature`, sem Browser) e **177 testes Vitest** verdes, além dos 5 fluxos E2E.
 - `tests/TestCase.php` aplica `$this->withoutVite()` no `setUp()`, então `php artisan test` não depende de `public/build` existir. `tests/BrowserTestCase.php` (usado só em `tests/Browser/`) não chama `withoutVite()` e configura `queue.default=database` e `inertia.ssr.enabled=false`, pois o E2E precisa dos assets reais compostos pelo Vite e valida o estado `pending` sem worker externo.
 - `tests/Pest.php` configura o Pest Browser com `inChrome()`, `inDarkMode()` e timeout de 15 s, sem modo headed por padrão; o Playwright está fixado em `1.59.1` no `package.json`/`package-lock.json`.
 - Formatação PHP: `vendor/bin/pint --test` (preset `laravel`).
@@ -352,7 +353,7 @@ A execução real no GitHub Actions depende de fazer push; nesta execução o wo
 ## 9. Seções a completar nas próximas issues
 
 - **Regras de negócio e fluxo de reembolsos (RF01–RF07):** implementadas — camada de dados (issue 03), regras puras `Cpf`/`Money`/`ExpenseAnalyzer`, Policy/localização (issues 05/07), núcleo backend (issue 10: `config/reimbursement.php`, Form Requests, Actions e Job) e fluxo HTTP/Inertia completo (issue 12: rotas/controller, wizard 3 etapas, listagem com filtros/paginação/polling, detalhes/reprocessar e navegação “Solicitações”).
-- **Reprodução de falha técnica e reprocessamento (RF07):** implementada no núcleo backend — passos em 3.5 (`REIMBURSEMENT_SIMULATE_FAILURE=true/false`, `job_tries=3`, `job_backoff=[5,15]`, `failed()`, `RetryRequest` e testes com worker real); o seed de demonstração contém uma solicitação em falha com 3 tentativas registradas e a tela de detalhes oferece a ação “Reprocessar”.
-- **Credenciais de demonstração e seeders fictícios:** implementados na issue 03 — `demo@example.com` / `password` e `outro@example.com` / `password`, criados por `DemoUserSeeder` + `ReimbursementRequestSeeder` de forma idempotente (`php artisan migrate:fresh --seed`).
+- **Reprodução de falha técnica e reprocessamento (RF07):** implementada no núcleo backend — passos em 3.5 (`REIMBURSEMENT_SIMULATE_FAILURE=true/false`, `job_tries=3`, `job_backoff=[5,15]`, `failed()`, `RetryRequest` e testes com worker real); o seed de demonstração contém 3 solicitações em falha por usuário, cada uma com 3 tentativas registradas, e a tela de detalhes oferece a ação “Reprocessar”.
+- **Credenciais de demonstração e seeders fictícios:** implementados na issue 03 e ampliados com 15 solicitações por usuário (3 em cada situação, datas entre novembro/dezembro de 2026) — `demo@example.com` / `password` e `outro@example.com` / `password`, criados por `DemoUserSeeder` + `ReimbursementRequestSeeder` de forma idempotente (`php artisan migrate:fresh --seed`), prontos para testar filtros de situação e período.
 - **Testes E2E e validação manual (issue 14):** suíte Pest Browser/Playwright Chromium em `tests/Browser/` (5 fluxos, 228 asserções), script `composer test:e2e`, CI com instalação do Chromium e passo E2E, e validação manual via MCP `browse` em Docker Compose/Redis/Horizon (fluxo `submit → pending → processed` com polling, falha simulada `REIMBURSEMENT_SIMULATE_FAILURE=true → tentativas/backoff/failed → retry com simulação desligada → processed`, isolamento demo/outro, listagem/filtros/detalhes/403/404/mobile). Evidências locais (ignoradas pelo Git) em `.design/e2e-validation-report.md` e `.design/e2e-validation/`.
 - **Limitações conhecidas:** o workflow de CI ainda não foi executado no GitHub (sem push nesta etapa; validado localmente com os mesmos comandos); `compose.yaml` foi validado com os containers locais ativos. O Playwright está fixado em `1.59.1` porque versões mais novas (ex.: `1.66.1`) encerram o `run-server` quando o Symfony Process fecha o `stdin`; revisar o pin ao atualizar o `pest-plugin-browser`. A suíte E2E usa fila `database` e não sobe worker no navegador (o processamento assíncrono real é validado em testes de Feature com worker real e na validação manual com Horizon).
