@@ -40,7 +40,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: pdo_pgsql, pgsql, redis, intl, bcmath
+          extensions: pdo_pgsql, pgsql, redis, intl, bcmath, sockets
           tools: composer:v2
           coverage: none
 
@@ -82,3 +82,9 @@ jobs:
 
       - name: Tests
         run: php artisan test
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E browser tests
+        run: php artisan test --testsuite=Browser
