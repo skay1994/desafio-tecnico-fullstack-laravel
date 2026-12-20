@@ -23,6 +23,8 @@ export function useConditionalPolling(
         return !document.hidden;
     });
     const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+    const onlyKey = only?.join(',') ?? '';
+    const hasOnly = only !== undefined;
 
     useEffect(() => {
         if (typeof document === 'undefined') {
@@ -54,8 +56,14 @@ export function useConditionalPolling(
                 return;
             }
 
+            const onlyValues = hasOnly
+                ? onlyKey === ''
+                    ? []
+                    : onlyKey.split(',')
+                : undefined;
+
             router.reload({
-                only,
+                only: onlyValues,
                 onSuccess: () => {
                     setLastUpdatedAt(new Date());
                 },
@@ -65,7 +73,7 @@ export function useConditionalPolling(
         return () => {
             window.clearInterval(intervalId);
         };
-    }, [active, isVisible, intervalMs, only]);
+    }, [active, isVisible, intervalMs, onlyKey, hasOnly]);
 
     return {
         isPolling: active && isVisible,

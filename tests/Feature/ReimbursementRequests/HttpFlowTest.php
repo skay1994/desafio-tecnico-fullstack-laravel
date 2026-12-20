@@ -333,6 +333,8 @@ test('create renderiza wizard com defaults do usuário, opções e sem id numér
             ->has('categoryOptions', 6)
             ->where('categoryOptions.0.value', 'food')
             ->where('categoryOptions.0.label', 'Alimentação')
+            ->where('amountLimitCents', 50000)
+            ->where('amountLimitLabel', 'R$ 500,00')
             ->missing('defaults.id')
         );
 });
@@ -392,6 +394,8 @@ test('edit renderiza rascunho com despesas, valores BR e enums', function () {
             ->missing('request.user_id')
             ->missing('request.expenses.0.id')
             ->has('categoryOptions', 6)
+            ->where('amountLimitCents', 50000)
+            ->where('amountLimitLabel', 'R$ 500,00')
         );
 });
 
@@ -839,6 +843,30 @@ test('show bloqueia IDOR de outro usuário e retorna 404 para UUID inexistente',
 
     $this->actingAs($owner)
         ->get('/reimbursement-requests/nao-existe')
+        ->assertNotFound();
+});
+
+test('rotas dinâmicas rejeitam UUID malformado com 404 sem erro de banco', function () {
+    $owner = User::factory()->create();
+
+    $this->actingAs($owner)
+        ->get('/reimbursement-requests/nao-existe')
+        ->assertNotFound();
+
+    $this->actingAs($owner)
+        ->get('/reimbursement-requests/nao-existe/edit')
+        ->assertNotFound();
+
+    $this->actingAs($owner)
+        ->put('/reimbursement-requests/nao-existe', hfrPayload([hfrExpense()]))
+        ->assertNotFound();
+
+    $this->actingAs($owner)
+        ->post('/reimbursement-requests/nao-existe/submit', hfrPayload([hfrExpense()]))
+        ->assertNotFound();
+
+    $this->actingAs($owner)
+        ->post('/reimbursement-requests/nao-existe/retry')
         ->assertNotFound();
 });
 

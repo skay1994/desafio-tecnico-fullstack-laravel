@@ -6,6 +6,7 @@ use App\Actions\ReimbursementRequests\RetryRequest;
 use App\Actions\ReimbursementRequests\SaveDraft;
 use App\Actions\ReimbursementRequests\SubmitRequest;
 use App\Casts\MoneyCast;
+use App\Domain\ExpenseAnalyzer;
 use App\Enums\ExpenseCategory;
 use App\Enums\RequestStatus;
 use App\Http\Requests\ReimbursementRequests\SaveDraftRequest;
@@ -294,6 +295,8 @@ class ReimbursementRequestController extends Controller
                 ],
                 ExpenseCategory::cases(),
             ),
+            'amountLimitCents' => ExpenseAnalyzer::AMOUNT_LIMIT_CENTS,
+            'amountLimitLabel' => 'R$ '.MoneyCast::format(ExpenseAnalyzer::AMOUNT_LIMIT_CENTS),
         ];
     }
 

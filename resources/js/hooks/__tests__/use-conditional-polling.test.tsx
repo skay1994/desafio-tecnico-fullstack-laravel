@@ -81,6 +81,31 @@ describe('useConditionalPolling', () => {
         expect(reloadMock).toHaveBeenCalledTimes(2);
     });
 
+    it('não reinicia o intervalo quando apenas a referência de only muda com o mesmo conteúdo', () => {
+        const { rerender } = renderHook(
+            ({ only }: { only: string[] }) =>
+                useConditionalPolling(true, { only, intervalMs: 1000 }),
+            { initialProps: { only: ['request'] } },
+        );
+
+        act(() => {
+            vi.advanceTimersByTime(600);
+        });
+
+        expect(reloadMock).not.toHaveBeenCalled();
+
+        rerender({ only: ['request'] });
+
+        act(() => {
+            vi.advanceTimersByTime(400);
+        });
+
+        expect(reloadMock).toHaveBeenCalledTimes(1);
+        expect(reloadMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({ only: ['request'] }),
+        );
+    });
+
     it('pausa quando document.hidden é verdadeiro e retoma ao ficar visível', () => {
         const { result } = renderHook(() =>
             useConditionalPolling(true, { intervalMs: 1000 }),
