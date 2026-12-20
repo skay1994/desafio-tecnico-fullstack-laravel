@@ -287,6 +287,37 @@ test('falha técnica simulada respeita tentativas/backoff, marca failed, registr
     })->once();
 });
 
+test('simulação de falha é ignorada em produção mesmo com a configuração habilitada', function () {
+    config([
+        'reimbursement.simulate_failure' => true,
+        'reimbursement.job_tries' => 3,
+        'reimbursement.job_backoff' => [0, 0],
+    ]);
+    app()->detectEnvironment(fn (): string => 'production');
+
+    expect(app()->isProduction())->toBeTrue();
+
+    $user = User::factory()->create();
+    $request = pjPendingRequest($user, [
+        pjExpenseData(15000, 'REC-PROD'),
+    ]);
+
+    ProcessReimbursementRequest::dispatch($request->uuid);
+    pjWorkOnce();
+
+    $fresh = $request->fresh()->load('expenses', 'processingAttempts');
+
+    expect($fresh->status)->toBe(RequestStatus::Processed)
+        ->and($fresh->processed_at)->not->toBeNull()
+        ->and($fresh->total_approved_cents)->toBe(15000)
+        ->and($fresh->expenses->first()->result)->toBe(ExpenseResult::Approved)
+        ->and($fresh->processingAttempts)->toHaveCount(1)
+        ->and($fresh->processingAttempts->first()->status)->toBe(AttemptStatus::Succeeded)
+        ->and($fresh->processingAttempts->first()->error)->toBeNull()
+        ->and(DB::table('jobs')->count())->toBe(0)
+        ->and(DB::table('failed_jobs')->count())->toBe(0);
+});
+
 test('failed() nunca sobrescreve solicitação já processada e preserva o histórico', function () {
     Log::spy();
 
