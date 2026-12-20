@@ -102,4 +102,27 @@ Breakpoints padrão Tailwind (`sm` 640, `md` 768, `lg` 1024, `xl` 1280). Mobile-
 2. Se criar token: defina em `:root` e `.dark` (oklch), mapeie no `@theme` (`--color-*`) e documente aqui.
 3. Prefira compor `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`, `EmptyState`, `MoneyText`, `StepIndicator` em vez de repetir markup de card/título.
 4. Componentes visuais não importam controllers/rotas de negócio nem fazem cálculo; dados e ações chegam por props.
-5. Rode `npm run types:check`, `npm run lint:check`, `npm run format:check`, `npm run build`, `php artisan test` e `vendor/bin/pint --test`. Para HTML/CSS, consulte os guias Modern Web Guidance aplicáveis (formulários, semântica, cor/dark mode, foco, responsividade, motion, loading) e valide light/dark + 390 px.
+5. Rode `npm run test:unit`, `npm run types:check`, `npm run lint:check`, `npm run format:check`, `npm run build`, `php artisan test` e `vendor/bin/pint --test`. Para HTML/CSS, consulte os guias Modern Web Guidance aplicáveis (formulários, semântica, cor/dark mode, foco, responsividade, motion, loading) e valide light/dark + 390 px.
+
+## 9. Testes de frontend
+
+A infraestrutura usa **Vitest 5 + Testing Library (`@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`) + jsdom**, com `globals: false` (imports explícitos de `vitest`). A configuração fica em `vitest.config.ts`, com o mesmo alias `@` → `resources/js` do `vite.config.ts`/`tsconfig.json`; o setup global em `resources/js/test/setup.ts` registra os matchers do jest-dom, limpa o DOM entre testes, limpa `localStorage`/cookies/estado de tema e define mocks determinísticos de `matchMedia`, `ResizeObserver`, `IntersectionObserver` e `scrollIntoView`.
+
+```bash
+npm run test:unit        # execução única (usada também no CI)
+npm run test:unit:watch  # modo watch para desenvolvimento
+```
+
+Cobertura atual (sem rede/servidor e sem snapshots):
+
+- `resources/js/components/__tests__/brand.test.tsx` — `BrandMark`, `ReceiptCheckIcon`, `AppLogo` e `AppLogoIcon` (SVG decorativo com `aria-hidden`, wordmark “Reembolsos”, tamanhos e tons).
+- `resources/js/components/__tests__/money-text.test.tsx` — `MoneyText` formatando centavos inteiros em pt-BR BRL (incluindo negativos e borda R$ 500,00 × R$ 500,01), `tabular-nums`/`whitespace-nowrap` e variantes.
+- `resources/js/components/__tests__/status-badge.test.tsx` — os cinco status do RF05 (`draft`→Rascunho, `pending`→Aguardando processamento, `processing`→Processando, `processed`→Processada, `failed`→Falha), `ExpenseVerdictBadge` (`Aprovada`/`Reprovada`) e garantia de que o dot/ícone decorativo é `aria-hidden` e o texto carrega o estado.
+- `resources/js/components/__tests__/step-indicator.test.tsx` — `StepIndicator` horizontal (3 passos, `aria-current="step"`, concluído/atual/futuro, limites de `current`) e variante compacta mobile.
+- `resources/js/components/__tests__/layout-components.test.tsx` — `PageHeader`, `SectionCard`, `StatCard`, `EmptyState` (incluindo `headingLevel` configurável) e `PollingIndicator`.
+- `resources/js/components/__tests__/error-page.test.tsx` — `ErrorPage` para 403/404/419/500/503, marca, ações por `href`/callback e rodapé.
+- `resources/js/components/__tests__/primitives.test.tsx` — smoke de `Button`, `Input`/`Label` e `Alert` (variantes, `disabled`, `aria-invalid`).
+- `resources/js/components/__tests__/appearance-tabs.test.tsx` e `resources/js/components/__tests__/appearance-page.test.tsx` — `AppearanceTabs` e página `settings/appearance` com opções Light/Dark/System, `aria-pressed` e troca de tema (layouts/`Head` do Inertia mockados, sem servidor).
+- `resources/js/hooks/__tests__/use-appearance.test.tsx` — regressão do tema padrão: sem preferência salva inicia em `dark` mesmo com `prefers-color-scheme: light`; preferência salva em `light` (localStorage ou cookie) é respeitada; `updateAppearance` alterna dark/light/system atualizando classe `dark`, `colorScheme`, localStorage, cookie e re-render.
+
+O teste de ponta a ponta em navegador real (Pest Browser, 4–5 fluxos só Chromium) não faz parte desta camada visual e será adicionado nas issues de telas de reembolso, junto dos fluxos de wizard, listagem e detalhes. O workflow `.github/workflows/tests.yml` executa `npm run test:unit` após `npm ci` e `npm run build`.
