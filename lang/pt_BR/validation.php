@@ -35,7 +35,7 @@ return [
     'boolean' => 'O campo :attribute deve ser verdadeiro ou falso.',
     'can' => 'O campo :attribute contém um valor não autorizado.',
     'confirmed' => 'A confirmação do campo :attribute não confere.',
-    'contains' => 'O campo :attribute não contém um valor obrigatório.',
+    'contains' => 'O campo :attribute deve conter pelo menos um dos seguintes valores: :values.',
     'current_password' => 'A senha informada está incorreta.',
     'date' => 'O campo :attribute deve ser uma data válida.',
     'date_equals' => 'O campo :attribute deve ser uma data igual a :date.',
