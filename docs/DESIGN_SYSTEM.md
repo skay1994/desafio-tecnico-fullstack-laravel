@@ -1,0 +1,105 @@
+# Design System — Reembolsos
+
+Padrão visual da aplicação **Solicitação e Processamento de Reembolsos**. Stack: Laravel 12 + Inertia 2 + React 19 + TypeScript + Tailwind CSS 4 (CSS-first) + shadcn/ui (`new-york`, base `neutral`) + lucide-react. Este documento é a referência versionada; a spec local `.design/DESIGN_SYSTEM_SPEC.md` (não versionada) e o conceito `.design/concept.html` serviram de contrato visual durante a implementação.
+
+> **Tema padrão: dark.** A aplicação inicia em `dark` quando não há preferência salva, independentemente de `prefers-color-scheme`. O usuário pode alternar em **Settings → Appearance** entre `Light`, `Dark` e `System` (opção secundária). A escolha é persistida em `localStorage` e no cookie `appearance`, compartilhado com o Blade pelo middleware `HandleAppearance`.
+
+## 1. Tokens
+
+Arquivo: `resources/css/app.css`. Os valores de cor usam **oklch**; hex existem apenas em comentários de referência. Os tokens do shadcn foram preservados e complementados.
+
+### Light (`:root`) e dark (`.dark`)
+
+| Papel | Tokens |
+| --- | --- |
+| Superfícies | `--background`, `--foreground`, `--card`, `--card-foreground`, `--popover`, `--popover-foreground` |
+| Ação/identidade | `--primary`, `--primary-hover`, `--primary-foreground`, `--primary-soft`, `--primary-soft-foreground` |
+| Neutros | `--secondary`, `--secondary-foreground`, `--muted`, `--muted-foreground`, `--accent`, `--accent-foreground`, `--border`, `--input`, `--ring`, `--ring-soft`, `--dot-draft` |
+| Erro/reprovação | `--destructive`, `--destructive-hover`, `--destructive-foreground`, `--destructive-soft`, `--destructive-soft-foreground`, `--destructive-border` |
+| Sucesso | `--success`, `--success-foreground`, `--success-soft`, `--success-soft-foreground`, `--success-border` |
+| Atenção | `--warning`, `--warning-foreground`, `--warning-soft`, `--warning-soft-foreground`, `--warning-border` |
+| Informação | `--info`, `--info-foreground`, `--info-soft`, `--info-soft-foreground`, `--info-border` |
+| Gráficos | `--chart-1` … `--chart-5` |
+| Sidebar (sempre petróleo escura no light) | `--sidebar`, `--sidebar-foreground`, `--sidebar-muted`, `--sidebar-primary`, `--sidebar-primary-foreground`, `--sidebar-accent`, `--sidebar-accent-foreground`, `--sidebar-border`, `--sidebar-ring` |
+| Forma | `--radius: 0.875rem` |
+
+### Tokens extras no `@theme`
+
+Mapeiam os tokens acima para classes Tailwind: `--color-primary-hover`, `--color-primary-soft`, `--color-primary-soft-foreground`, `--color-destructive-hover`, `--color-destructive-soft`, `--color-destructive-soft-foreground`, `--color-destructive-border`, `--color-success*`, `--color-warning*`, `--color-info*`, `--color-sidebar-muted`, raios `--radius-sm/md/lg/xl` (10/12/14/16 px) e sombras `--shadow-card` (cards/painéis) e `--shadow-pop` (popovers/diálogos/sheets).
+
+```tsx
+// superfícies e ação
+<div className="rounded-xl border border-border bg-card text-card-foreground shadow-card" />
+<Button>Salvar</Button> {/* bg-primary hover:bg-primary-hover */}
+
+// estados semânticos (sempre com texto/ícone, nunca só cor)
+<span className="border-success-border bg-success-soft text-success-soft-foreground">Aprovada</span>
+<div className="rounded-xl border border-warning-border bg-warning-soft p-3 text-warning-soft-foreground">...</div>
+```
+
+Regra: **não usar hex, `bg-white`, `text-black` ou escalas `neutral-*`/`red-*`/`green-*` fixas em componentes**. Use tokens semânticos; quando faltar um papel, crie o token em `:root`/`.dark` e mapeie no `@theme` no mesmo commit. A única exceção visual é o fundo branco do QR code do 2FA (com filtro de inversão no dark) e o `welcome.tsx` do starter kit, mantido como limitação.
+
+### Tema e `color-scheme`
+
+- `resources/views/app.blade.php` aplica `class="dark"` por padrão (`$appearance ?? 'dark'`), define `<meta name="color-scheme">` e background inline para evitar flash.
+- `resources/js/hooks/use-appearance.tsx` usa `dark` como fallback/inicial, lê `localStorage` e cookie, sincroniza `document.documentElement.style.colorScheme` e escuta `change` do `prefers-color-scheme` e `storage` entre abas.
+- `resources/css/app.css` define `color-scheme` em `html`/`html.dark`; o painel de marca do auth usa a utility `auth-brand-panel` (gradiente radial via `color-mix(in oklab, var(--sidebar), ...)`, sem hex).
+
+## 2. Tipografia e números
+
+- Família: **Instrument Sans** 400/500/600 (carregada no Blade); não usar 700+. Títulos com tracking negativo; eyebrows em caixa alta com tracking positivo.
+- Títulos: `PageHeader` h1 24 px mobile / 28 px desktop; `SectionCard`/`CardTitle` 15.5–16 px; corpo 14 px; small 12.5–13 px; helper 11.5–12 px; eyebrow 11 px.
+- Valores monetários: use sempre `MoneyText` (centavos inteiros → `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })`), com `tabular-nums` e `whitespace-nowrap`. Nunca use `float` nem formate moeda manualmente.
+
+## 3. Componentes reutilizáveis (`resources/js/components/`)
+
+Todos são primitives visuais, sem API, Inertia de negócio ou regras de domínio.
+
+| Componente | Props principais | Variantes / estados |
+| --- | --- | --- |
+| `BrandMark` (`brand-mark.tsx`) | `size?: 'sm' \| 'md' \| 'lg'`, `tone?: 'default' \| 'mint' \| 'inverse'`, `label?`, `className?` | Receipt + check SVG inline; `aria-hidden` sem `label`; `ReceiptCheckIcon` exportado para ilustração. `AppLogo`/`AppLogoIcon` usam a marca e o wordmark “Reembolsos”. |
+| `PageHeader` (`page-header.tsx`) | `eyebrow?`, `title`, `description?`, `actions?`, `back?: { href, label }`, `meta?` | Empilha no mobile; `<h1>` único da página; `back` com seta. |
+| `SectionCard` (`section-card.tsx`) | `title?`, `description?`, `icon?`, `action?`, `footer?`, `contentClassName?` | Card 16 px com cabeçalho `h2`, corpo e rodapé separados por borda. |
+| `StatCard` (`stat-card.tsx`) | `label`, `value`, `hint?`, `icon`, `tone?`, `valueTone?` | Tons `neutral/primary/success/warning/info/destructive`; valor 25 px tabular. |
+| `StatusBadge` (`status-badge.tsx`) | `status: RequestStatus`, `label?` | RF05: `draft`→Rascunho, `pending`→Aguardando processamento, `processing`→Processando (dot pulsante, respeita reduced motion), `processed`→Processada, `failed`→Falha. Pill 26 px com dot 6 px + texto. |
+| `ExpenseVerdictBadge` (`status-badge.tsx`) | `result: 'approved' \| 'rejected'`, `label?` | Aprovada (CircleCheck, tokens success) / Reprovada (CircleX, tokens destructive); pill 24 px. |
+| `EmptyState` (`empty-state.tsx`) | `icon`, `title`, `description?`, `action?`, `secondaryAction?`, `tone?`, `headingLevel?: 'h2' \| 'h3'` | Tile 48 px `primary-soft`/`muted`; centralizado; ações empilham no mobile. |
+| `StepIndicator` (`step-indicator.tsx`) | `steps: { label, description? }[]`, `current` (1-based), `variant?: 'horizontal' \| 'compact'` | `<nav aria-label="Etapas">` + `<ol>`; `aria-current="step"`; concluído com check, atual com anel; compacto com barras + “Etapa X de Y · Label”. |
+| `MoneyText` (`money-text.tsx`) | `valueCents: number`, `size?: 'sm' \| 'md' \| 'lg' \| 'xl' \| 'display'`, `tone?`, `as?` | BRL pt-BR, tabular, nowrap; `xl` 25 px, `display` 32–36 px. |
+| `PollingIndicator` (`polling-indicator.tsx`) | `active?`, `label?`, `updatedLabel?` | Dot pulsante 7 px + texto discreto; inativo retorna `null` ou mostra `updatedLabel`. |
+| `ErrorPage` (`error-page.tsx`) | `code: 403\|404\|419\|500\|503`, `title`, `description`, `icon?`, `tone?`, `primaryAction?`, `secondaryAction?`, `footnote?` | Layout cheio com marca, pill `Erro NNN`, tile tonalizado, código 60 px, ações responsivas. Ações aceitam `href`, `onClick` e `icon`. |
+
+## 4. Primitives shadcn (`resources/js/components/ui/`)
+
+Ajustes visuais principais: `button` (40/36/44 px, raio 12, variantes `default/destructive/outline/secondary/soft/ghost/link`, foco ring 3 px, alturas 44 px em mobile), `input`/`select`/`textarea` (42 px desktop, 44 px mobile, foco 3 px, estados `aria-invalid`/`disabled`), `label` (13 px 600), `card` (`rounded-xl`, `shadow-card`), `badge` (pill + variantes `success/warning/info`), `alert` (`default/info/warning/success/destructive` com fundo soft e descrição herdando `text-current`), `skeleton` (`bg-muted`, pulse desativado em reduced motion, `aria-hidden`), `dialog`/`sheet`/`dropdown-menu`/`select` (`shadow-pop`, `rounded-xl`, overlay `bg-foreground/40 dark:bg-black/60`), `sidebar` (tokens, item 40 px, ativo com barra interna mint e `aria-current="page"`), `spinner` (LoaderCircle, respeita reduced motion), `checkbox`/`breadcrumb` (tokens/foco). `input-error` usa tokens destructive + ícone; `password-input` tem botão de olho com área 44 px no mobile, `aria-pressed` e foco visível.
+
+## 5. Receitas de layout
+
+- **Shell autenticado (`AppLayout` → `AppSidebarLayout`)**: `AppShell` + `AppSidebar` (petróleo escuro sempre, `collapsible="icon"`, vira `Sheet` no mobile) + `AppSidebarHeader` (topbar 64 px, borda `--border`, breadcrumbs) + conteúdo em `--background` com `max-width: 1120px`, padding 16 px mobile / 32 px desktop. Skip link “Skip to main content” leva a `#main-content`.
+- **Auth (`AuthLayout` → `auth-split-layout.tsx`)**: grid 46/54 em `lg+` com painel de marca petróleo (gradiente radial sutil, `BrandMark` mint, copy em inglês a traduzir na issue de pt_BR) e card de formulário `max-w-[400px]` à direita; no mobile vira faixa de marca compacta no topo + card em coluna única. `title`/`description` existentes continuam vindo das páginas.
+- **Dashboard**: `PageHeader` + `SectionCard` + `EmptyState` neutro; sem placeholders quadriculados e sem dados inventados.
+- **Settings**: `SettingsLayout` com heading, nav lateral (`aria-label="Settings"`, ativo em `bg-primary-soft`) e seções em `SectionCard`; formulários e textos preservados.
+- **Erros**: use `ErrorPage` (sem criar rotas nesta camada) com `BrandMark` e ações apropriadas.
+
+## 6. Acessibilidade
+
+- Contraste AA nos pares documentados; foco visível `focus-visible:ring-[3px] focus-visible:ring-ring/35` em todos os interativos (e fallback de `outline` em `forced-colors: active`).
+- Semântica: um `<h1>` por página; `header`/`main`/`nav`/`footer`; `nav` com `aria-label`; tabelas com `th`/`scope`; botões de ícone com `aria-label` ou `sr-only`; ícones decorativos com `aria-hidden="true"`.
+- Formulários: `<label htmlFor>` visível, `aria-invalid` + `aria-describedby` ligando `InputError`, foco no primeiro campo inválido no erro, botão de envio com `disabled`/`aria-busy` e spinner.
+- Status nunca depende só de cor: pill com dot + label textual; `processing` pulsa suavemente e para com `prefers-reduced-motion`.
+- Polling não anuncia cada fetch; use região `aria-live="polite"` apenas para mudanças de situação, e pause com `document.hidden`.
+- Diálogos/gavetas via Radix mantêm foco preso, Esc e título/descrição (inclusive `sr-only`).
+- Movimento: `motion-reduce:animate-none` em spinner/skeleton/status; animações decorativas não são obrigatórias. Overlays e skeletons são marcados de forma apropriada (`aria-hidden` em placeholders).
+- `welcome.tsx` do starter kit não foi reescrito (muitas cores inline na ilustração); permanece como limitação visual documentada.
+
+## 7. Responsividade
+
+Breakpoints padrão Tailwind (`sm` 640, `md` 768, `lg` 1024, `xl` 1280). Mobile-first: sidebar fixa só em `lg+` (gaveta abaixo), padding 16 px, botões/inputs com alvo de toque de 44 px, grids de indicadores 2 colunas em telas pequenas, tabelas de listagem futuras viram cards abaixo de `md`, stepper horizontal troca para variante compacta. Use unidades dinâmicas (`svh`/`dvh`) em layouts de viewport e nunca force zoom desabilitado (`viewport` sem `maximum-scale`).
+
+## 8. Como estender
+
+1. Verifique se um token existente resolve; evite cores/medidas mágicas.
+2. Se criar token: defina em `:root` e `.dark` (oklch), mapeie no `@theme` (`--color-*`) e documente aqui.
+3. Prefira compor `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`, `EmptyState`, `MoneyText`, `StepIndicator` em vez de repetir markup de card/título.
+4. Componentes visuais não importam controllers/rotas de negócio nem fazem cálculo; dados e ações chegam por props.
+5. Rode `npm run types:check`, `npm run lint:check`, `npm run format:check`, `npm run build`, `php artisan test` e `vendor/bin/pint --test`. Para HTML/CSS, consulte os guias Modern Web Guidance aplicáveis (formulários, semântica, cor/dark mode, foco, responsividade, motion, loading) e valide light/dark + 390 px.
