@@ -40,8 +40,8 @@ export function MoneyText({
     className,
     as: Component = 'span',
 }: Props) {
-    const formatted = Number.isFinite(valueCents)
-        ? brlFormatter.format(Math.round(valueCents) / 100)
+    const formatted = Number.isInteger(valueCents)
+        ? brlFormatter.format(valueCents / 100)
         : '—';
 
     return (

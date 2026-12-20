@@ -58,12 +58,16 @@ export function StepIndicator({
                         );
                     })}
                 </div>
-                <strong
-                    className="text-[11px] font-semibold tracking-[0.02em] text-muted-foreground"
-                    aria-current="step"
-                >
-                    Etapa {safeCurrent} de {steps.length}
-                    {currentStep ? ` · ${currentStep.label}` : ''}
+                <strong className="text-[11px] font-semibold tracking-[0.02em] text-muted-foreground">
+                    <span>
+                        Etapa {safeCurrent} de {steps.length}
+                    </span>
+                    {currentStep && (
+                        <>
+                            {' · '}
+                            <span aria-current="step">{currentStep.label}</span>
+                        </>
+                    )}
                 </strong>
             </nav>
         );
@@ -76,7 +80,10 @@ export function StepIndicator({
             data-variant="horizontal"
             className={className}
         >
-            <ol className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-0">
+            <ol
+                role="list"
+                className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-0"
+            >
                 {steps.map((step, index) => {
                     const stepNumber = index + 1;
                     const isDone = stepNumber < safeCurrent;

@@ -16,6 +16,7 @@ describe('StepIndicator', () => {
 
         expect(nav).toHaveAttribute('data-slot', 'step-indicator');
         expect(nav).toHaveAttribute('data-variant', 'horizontal');
+        expect(screen.getByRole('list')).toHaveAttribute('role', 'list');
 
         const items = screen.getAllByRole('listitem');
 
@@ -76,12 +77,15 @@ describe('StepIndicator', () => {
         const nav = screen.getByRole('navigation', { name: 'Etapas' });
 
         expect(nav).toHaveAttribute('data-variant', 'compact');
+        expect(screen.getByText('Etapa 2 de 3')).not.toHaveAttribute(
+            'aria-current',
+        );
 
-        const current = screen.getByText('Etapa 2 de 3 · Revisão');
+        const current = screen.getByText('Revisão');
 
         expect(current).toHaveAttribute('aria-current', 'step');
         expect(screen.queryByRole('list')).not.toBeInTheDocument();
-        expect(screen.getAllByText('Etapa 2 de 3 · Revisão')).toHaveLength(1);
+        expect(screen.getAllByText('Etapa 2 de 3')).toHaveLength(1);
     });
 
     it('arredonda current fracionário para o passo mais próximo', () => {
@@ -99,7 +103,8 @@ describe('StepIndicator', () => {
             <StepIndicator steps={steps} current={1.5} variant="compact" />,
         );
 
-        expect(screen.getByText('Etapa 2 de 3 · Revisão')).toHaveAttribute(
+        expect(screen.getByText('Etapa 2 de 3')).toBeInTheDocument();
+        expect(screen.getByText('Revisão')).toHaveAttribute(
             'aria-current',
             'step',
         );
@@ -124,7 +129,8 @@ describe('StepIndicator', () => {
             />,
         );
 
-        expect(screen.getByText('Etapa 1 de 3 · Despesas')).toHaveAttribute(
+        expect(screen.getByText('Etapa 1 de 3')).toBeInTheDocument();
+        expect(screen.getByText('Despesas')).toHaveAttribute(
             'aria-current',
             'step',
         );

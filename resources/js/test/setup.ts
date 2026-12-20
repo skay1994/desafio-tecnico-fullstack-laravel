@@ -11,7 +11,8 @@ const matchMediaState = new Map<string, boolean>();
 const matchMediaListeners = new Map<string, Set<ChangeListener>>();
 
 const getMatches = (query: string): boolean =>
-    matchMediaState.get(query) ?? defaultMatchMediaMatches;
+    matchMediaState.get(query) ??
+    (query === SYSTEM_DARK_QUERY ? defaultMatchMediaMatches : false);
 
 const listenersFor = (query: string): Set<ChangeListener> => {
     let listeners = matchMediaListeners.get(query);

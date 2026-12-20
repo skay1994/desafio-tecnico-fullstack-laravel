@@ -101,6 +101,12 @@ export function ErrorPage({
             data-slot="error-page"
             className="flex min-h-svh flex-col bg-background px-5 py-5 text-foreground sm:px-8 sm:py-6"
         >
+            <a
+                href="#main-content"
+                className="sr-only rounded-lg bg-card px-3 py-2 text-sm font-medium text-foreground shadow-pop focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:ring-[3px] focus:ring-ring/50 focus:outline-none"
+            >
+                Pular para o conteúdo principal
+            </a>
             <header className="flex items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-2 text-sm font-semibold tracking-[-0.02em]">
                     <BrandMark size="sm" tone="default" />
@@ -111,7 +117,11 @@ export function ErrorPage({
                 </span>
             </header>
 
-            <main className="mx-auto flex w-full max-w-[380px] flex-1 flex-col items-center justify-center py-10 text-center">
+            <main
+                id="main-content"
+                tabIndex={-1}
+                className="mx-auto flex w-full max-w-[380px] flex-1 flex-col items-center justify-center py-10 text-center"
+            >
                 <span
                     className={cn(
                         'mb-4 inline-flex size-[92px] items-center justify-center rounded-[26px] border',

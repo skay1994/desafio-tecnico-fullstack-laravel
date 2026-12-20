@@ -36,6 +36,7 @@ type SidebarContext = {
   setOpen: (open: boolean) => void
   openMobile: boolean
   setOpenMobile: (open: boolean) => void
+  mobileTriggerRef: React.RefObject<HTMLElement | null>
   isMobile: boolean
   toggleSidebar: () => void
 }
@@ -66,6 +67,19 @@ function SidebarProvider({
 }) {
   const isMobile = useIsMobile()
   const [openMobile, setOpenMobile] = React.useState(false)
+  const mobileTriggerRef = React.useRef<HTMLElement | null>(null)
+  const setMobileOpen = React.useCallback((open: boolean) => {
+    if (open && typeof document !== "undefined") {
+      const active = document.activeElement
+      if (
+        active instanceof HTMLElement &&
+        !active.closest('[data-slot="sheet-content"]')
+      ) {
+        mobileTriggerRef.current = active
+      }
+    }
+    setOpenMobile(open)
+  }, [])
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -88,8 +102,8 @@ function SidebarProvider({
 
   // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)
-  }, [isMobile, setOpen, setOpenMobile])
+    return isMobile ? setMobileOpen(!openMobile) : setOpen((open) => !open)
+  }, [isMobile, openMobile, setMobileOpen, setOpen])
 
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
@@ -118,10 +132,20 @@ function SidebarProvider({
       setOpen,
       isMobile,
       openMobile,
-      setOpenMobile,
+      setOpenMobile: setMobileOpen,
+      mobileTriggerRef,
       toggleSidebar,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
+    [
+      state,
+      open,
+      setOpen,
+      isMobile,
+      openMobile,
+      setMobileOpen,
+      mobileTriggerRef,
+      toggleSidebar,
+    ]
   )
 
   return (
@@ -159,7 +183,8 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const { isMobile, state, openMobile, setOpenMobile, mobileTriggerRef } =
+    useSidebar()
 
   if (collapsible === "none") {
     return (
@@ -196,9 +221,12 @@ function Sidebar({
           side={side}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            document
-              .querySelector<HTMLElement>('[data-slot="sidebar-trigger"]')
-              ?.focus()
+            const target = mobileTriggerRef.current?.isConnected
+              ? mobileTriggerRef.current
+              : document.querySelector<HTMLElement>(
+                  '[data-slot="sidebar-trigger"]'
+                )
+            target?.focus()
           }}
         >
           <div className="flex h-full w-full flex-col">{children}</div>

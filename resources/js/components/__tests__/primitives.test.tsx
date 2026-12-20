@@ -64,9 +64,9 @@ describe('primitivas visuais', () => {
         expect(screen.getByLabelText('Valor')).toBeDisabled();
     });
 
-    it('Alert usa role status em variantes passivas e alert em default/destructive', () => {
+    it('Alert usa role alert por padrão e aceita role status explícito', () => {
         const { rerender } = render(
-            <Alert variant="success">
+            <Alert variant="success" role="status">
                 <AlertTitle>Reembolso processado</AlertTitle>
                 <AlertDescription>Os valores foram aprovados.</AlertDescription>
             </Alert>,
@@ -79,6 +79,14 @@ describe('primitivas visuais', () => {
         expect(
             screen.getByText('Os valores foram aprovados.'),
         ).toBeInTheDocument();
+
+        rerender(
+            <Alert variant="success">
+                <AlertTitle>Sucesso padrão</AlertTitle>
+            </Alert>,
+        );
+
+        expect(screen.getByRole('alert')).toHaveClass('bg-success-soft');
 
         rerender(
             <Alert variant="destructive">

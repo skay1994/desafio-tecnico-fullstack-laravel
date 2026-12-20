@@ -71,6 +71,28 @@ describe('ErrorPage', () => {
         ).toBeInTheDocument();
     });
 
+    it('inclui skip link para o conteúdo principal', () => {
+        const { container } = render(
+            <ErrorPage
+                code={404}
+                title="Página não encontrada"
+                description="O endereço acessado não existe"
+            />,
+        );
+
+        const skipLink = screen.getByRole('link', {
+            name: 'Pular para o conteúdo principal',
+        });
+
+        expect(skipLink).toHaveAttribute('href', '#main-content');
+        expect(skipLink).toBe(container.querySelector('a'));
+
+        const main = container.querySelector('main');
+
+        expect(main).toHaveAttribute('id', 'main-content');
+        expect(main).toHaveAttribute('tabindex', '-1');
+    });
+
     it('renderiza ação primária como link quando recebe href', () => {
         render(
             <ErrorPage

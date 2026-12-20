@@ -77,15 +77,34 @@ test('500 in local debug keeps the default debug response instead of error page'
 test('preserves relevant headers from the original error response', function () {
     Route::get('/test-error-503-headers', fn () => abort(503, '', [
         'Retry-After' => '60',
+        'Cache-Control' => 'no-store',
+        'X-Frame-Options' => 'DENY',
     ]));
 
-    $this->get('/test-error-503-headers')
+    $response = $this->get('/test-error-503-headers')
         ->assertStatus(503)
         ->assertHeader('Retry-After', '60')
+        ->assertHeader('X-Frame-Options', 'DENY')
         ->assertInertia(fn (Assert $page) => $page
             ->component('error')
             ->where('status', 503));
+
+    expect($response->headers->get('Cache-Control'))->toContain('no-store');
 });
+
+test('inertia requests for 500 and 503 receive error page payload with header and status', function (int $status) {
+    Route::get("/test-error-inertia-{$status}", fn () => abort($status));
+
+    $this->withHeaders([
+        'X-Inertia' => 'true',
+        'Accept' => 'application/json',
+    ])
+        ->get("/test-error-inertia-{$status}")
+        ->assertStatus($status)
+        ->assertHeader('X-Inertia', 'true')
+        ->assertJsonPath('component', 'error')
+        ->assertJsonPath('props.status', $status);
+})->with([500, 503]);
 
 test('error page respects the appearance cookie on first paint', function () {
     $response = $this->withUnencryptedCookie('appearance', 'light')

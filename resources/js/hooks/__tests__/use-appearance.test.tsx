@@ -52,7 +52,7 @@ describe('useAppearance', () => {
         expect(result.current.resolvedAppearance).toBe('light');
     });
 
-    it('ignora localStorage sem cookie e inicia em dark', async () => {
+    it('usa localStorage como fallback quando não há cookie', async () => {
         window.localStorage.setItem('appearance', 'light');
         mockMatchMedia(false);
 
@@ -61,14 +61,24 @@ describe('useAppearance', () => {
 
         initializeTheme();
 
-        expect(document.documentElement).toHaveClass('dark');
-        expect(document.documentElement.style.colorScheme).toBe('dark');
-        expect(document.cookie).toContain('appearance=dark');
+        expect(document.documentElement).not.toHaveClass('dark');
+        expect(document.documentElement.style.colorScheme).toBe('light');
+        expect(document.cookie).toContain('appearance=light');
+        expect(window.localStorage.getItem('appearance')).toBe('light');
 
         const { result } = renderHook(() => useAppearance());
 
-        expect(result.current.appearance).toBe('dark');
-        expect(result.current.resolvedAppearance).toBe('dark');
+        expect(result.current.appearance).toBe('light');
+        expect(result.current.resolvedAppearance).toBe('light');
+    });
+
+    it('mockMatchMedia true aplica apenas prefers-color-scheme dark', () => {
+        mockMatchMedia(true);
+
+        expect(window.matchMedia('(prefers-color-scheme: dark)').matches).toBe(
+            true,
+        );
+        expect(window.matchMedia('(max-width: 767px)').matches).toBe(false);
     });
 
     it('usa o cookie appearance como fonte quando não há localStorage', async () => {

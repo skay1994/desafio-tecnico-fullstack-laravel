@@ -26,14 +26,10 @@ const alertVariants = cva(
 
 function Alert({
     className,
+    role = 'alert',
     variant,
     ...props
 }: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
-    const role =
-        variant === 'info' || variant === 'success' || variant === 'warning'
-            ? 'status'
-            : 'alert';
-
     return (
         <div
             data-slot="alert"

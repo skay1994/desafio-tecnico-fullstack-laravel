@@ -59,7 +59,18 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->toResponse($request)
                 ->setStatusCode($status);
 
-            foreach (['Retry-After', 'Allow'] as $header) {
+            foreach ([
+                'Retry-After',
+                'Allow',
+                'Vary',
+                'Cache-Control',
+                'Content-Language',
+                'X-Frame-Options',
+                'Content-Security-Policy',
+                'X-Content-Type-Options',
+                'Referrer-Policy',
+                'Permissions-Policy',
+            ] as $header) {
                 if ($response->headers->has($header)) {
                     $errorResponse->headers->set(
                         $header,

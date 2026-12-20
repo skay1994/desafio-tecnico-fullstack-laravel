@@ -64,6 +64,18 @@ const setCookie = (name: string, value: string, days = 365): void => {
     document.cookie = `${name}=${value};path=/;max-age=${maxAge};SameSite=Lax`;
 };
 
+const readLocalStorage = (): string | null => {
+    if (typeof window === 'undefined') {
+        return null;
+    }
+
+    try {
+        return window.localStorage.getItem(APPEARANCE_STORAGE_KEY);
+    } catch {
+        return null;
+    }
+};
+
 const writeLocalStorage = (value: Appearance): void => {
     if (typeof window === 'undefined') {
         return;
@@ -82,9 +94,11 @@ const getStoredAppearance = (): Appearance => {
     }
 
     // O cookie é a fonte de verdade compartilhada com o servidor; localStorage
-    // serve apenas como sincronização entre abas via evento storage.
+    // atua como fallback quando o cookie está ausente/inválido e para
+    // sincronização entre abas via evento storage.
     return (
         parseAppearance(readCookie(APPEARANCE_STORAGE_KEY)) ??
+        parseAppearance(readLocalStorage()) ??
         DEFAULT_APPEARANCE
     );
 };
