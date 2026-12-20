@@ -84,6 +84,27 @@ describe('StepIndicator', () => {
         expect(screen.getAllByText('Etapa 2 de 3 · Revisão')).toHaveLength(1);
     });
 
+    it('arredonda current fracionário para o passo mais próximo', () => {
+        const { rerender } = render(
+            <StepIndicator steps={steps} current={1.5} />,
+        );
+
+        const items = screen.getAllByRole('listitem');
+
+        expect(items[1]).toHaveAttribute('aria-current', 'step');
+        expect(items[1]).toHaveTextContent('(atual)');
+        expect(items[0]).not.toHaveAttribute('aria-current');
+
+        rerender(
+            <StepIndicator steps={steps} current={1.5} variant="compact" />,
+        );
+
+        expect(screen.getByText('Etapa 2 de 3 · Revisão')).toHaveAttribute(
+            'aria-current',
+            'step',
+        );
+    });
+
     it('trata current não finito como primeiro passo', () => {
         const { rerender } = render(
             <StepIndicator steps={steps} current={Number.NaN} />,

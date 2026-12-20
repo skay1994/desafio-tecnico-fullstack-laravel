@@ -16,7 +16,10 @@ const toneStyles: Record<BrandMarkTone, string> = {
     inverse: 'bg-primary-foreground/15 text-primary-foreground',
 };
 
-type ReceiptCheckIconProps = SVGAttributes<SVGSVGElement> & {
+type ReceiptCheckIconProps = Omit<
+    SVGAttributes<SVGSVGElement>,
+    'aria-hidden' | 'focusable'
+> & {
     strokeWidth?: number;
 };
 
@@ -27,6 +30,7 @@ export function ReceiptCheckIcon({
 }: ReceiptCheckIconProps) {
     return (
         <svg
+            {...props}
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"
             fill="none"
@@ -37,7 +41,6 @@ export function ReceiptCheckIcon({
             className={cn('shrink-0', className)}
             aria-hidden="true"
             focusable="false"
-            {...props}
         >
             <path d="M7 3.5h10A1.5 1.5 0 0 1 18.5 5v16l-3.25-1.9L12 21l-3.25-1.9L5.5 21V5A1.5 1.5 0 0 1 7 3.5Z" />
             <path d="M9 8.2h6" />

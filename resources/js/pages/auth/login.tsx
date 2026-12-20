@@ -63,35 +63,41 @@ export default function Login({
                                 />
                             </div>
 
-                            <div className="grid gap-2">
-                                <div className="flex items-center">
-                                    <Label htmlFor="password">Password</Label>
-                                    {canResetPassword && (
-                                        <TextLink
-                                            href={request()}
-                                            className="ml-auto text-sm"
-                                        >
-                                            Forgot password?
-                                        </TextLink>
-                                    )}
+                            <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-2">
+                                <Label
+                                    htmlFor="password"
+                                    className="col-start-1 row-start-1"
+                                >
+                                    Password
+                                </Label>
+                                <div className="col-span-2 row-start-2">
+                                    <PasswordInput
+                                        id="password"
+                                        name="password"
+                                        required
+                                        autoComplete="current-password"
+                                        placeholder="Password"
+                                        aria-invalid={
+                                            errors.password ? true : undefined
+                                        }
+                                        aria-describedby={
+                                            errors.password
+                                                ? 'login-password-error'
+                                                : undefined
+                                        }
+                                    />
                                 </div>
-                                <PasswordInput
-                                    id="password"
-                                    name="password"
-                                    required
-                                    autoComplete="current-password"
-                                    placeholder="Password"
-                                    aria-invalid={
-                                        errors.password ? true : undefined
-                                    }
-                                    aria-describedby={
-                                        errors.password
-                                            ? 'login-password-error'
-                                            : undefined
-                                    }
-                                />
+                                {canResetPassword && (
+                                    <TextLink
+                                        href={request()}
+                                        className="col-start-2 row-start-1 justify-self-end text-sm"
+                                    >
+                                        Forgot password?
+                                    </TextLink>
+                                )}
                                 <InputError
                                     id="login-password-error"
+                                    className="col-span-2"
                                     message={errors.password}
                                 />
                             </div>

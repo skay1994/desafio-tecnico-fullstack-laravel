@@ -116,7 +116,13 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                                                             ? 'page'
                                                             : undefined
                                                     }
-                                                    className="flex h-11 items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+                                                    className={cn(
+                                                        'flex h-11 items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none',
+                                                        isCurrentUrl(
+                                                            item.href,
+                                                        ) &&
+                                                            'bg-sidebar-accent font-semibold text-sidebar-accent-foreground',
+                                                    )}
                                                 >
                                                     {item.icon && (
                                                         <item.icon

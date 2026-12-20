@@ -22,8 +22,8 @@ export default function Dashboard() {
             <SectionCard contentClassName="py-4">
                 <EmptyState
                     icon={LayoutDashboard}
-                    title="Nothing here yet"
-                    description="Your dashboard data will appear here once it is available."
+                    title="Nada por aqui ainda"
+                    description="Os dados do painel aparecerão aqui quando estiverem disponíveis."
                 />
             </SectionCard>
         </AppLayout>

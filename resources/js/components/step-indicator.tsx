@@ -23,7 +23,7 @@ export function StepIndicator({
         return null;
     }
 
-    const rawCurrent = Number.isFinite(current) ? current : 1;
+    const rawCurrent = Number.isFinite(current) ? Math.round(current) : 1;
     const safeCurrent = Math.min(Math.max(rawCurrent, 1), steps.length);
     const currentStep = steps[safeCurrent - 1];
 
